@@ -78,6 +78,6 @@
   "license": "MIT",
   "scripts": {
     "test": "node --test --test-isolation=none tests/*.test.mjs",
-    "check": "node --check index.js && node --check client.js && node --check lib/api.js && node --check lib/aggregate.js && node --check lib/analyze.js && node --check lib/store.js && node --check lib/collector-control.js && node --check lib/dates.js && node --check lib/schedule.js && node --check lib/categories.js && node --check lib/privacy.js && node --check lib/retry.js && node --check lib/ai-context.js"
+    "check": "node --check index.js && node --check client.js && node --check lib/api.js && node --check lib/aggregate.js && node --check lib/analyze.js && node --check lib/store.js && node --check lib/collector-control.js && node --check lib/dates.js && node --check lib/schedule.js && node --check lib/categories.js && node --check lib/privacy.js && node --check lib/retry.js && node --check lib/ai-context.js && node --check lib/reminders.js"
   }
 }

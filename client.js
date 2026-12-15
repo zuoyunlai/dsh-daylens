@@ -294,6 +294,12 @@ window.__ModuleLoader__.load({
       const d = new Date(ms)
       return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
     }
+    function fmtDateTime(ms) {
+      if (!ms) return ''
+      const d = new Date(Number(ms))
+      if (Number.isNaN(d.getTime())) return ''
+      return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + fmtClock(ms)
+    }
     function addDayKey(key, delta) {
       const p = String(key).split('-').map(Number)
       const d = new Date(p[0], p[1] - 1, p[2] + delta)
@@ -324,6 +330,17 @@ window.__ModuleLoader__.load({
         aiExcludeUncategorized: s.aiExcludeUncategorized === true,
         categoriesText: JSON.stringify(Array.isArray(s.categories) ? s.categories : [], null, 2),
         privacyRulesText: JSON.stringify(Array.isArray(s.privacyRules) ? s.privacyRules : [], null, 2),
+        nightReminderEnabled: s.nightReminderEnabled === true,
+        nightReminderTime: s.nightReminderTime || '23:00',
+        nightReminderEnd: s.nightReminderEnd || '04:00',
+        workBreakReminderEnabled: s.workBreakReminderEnabled === true,
+        workBreakMinutes: Number.isFinite(Number(s.workBreakMinutes)) ? Number(s.workBreakMinutes) : 50,
+        reminderQuietHoursEnabled: s.reminderQuietHoursEnabled === true,
+        reminderQuietStart: s.reminderQuietStart || '00:30',
+        reminderQuietEnd: s.reminderQuietEnd || '07:00',
+        reminderMuteAppsText: (Array.isArray(s.reminderMuteApps) ? s.reminderMuteApps : []).join('\n'),
+        reminderMutedUntil: Number(s.reminderMutedUntil) || 0,
+        reportNotifyEnabled: s.reportNotifyEnabled === true,
       }
     }
     function collectorStatus(ov) {
@@ -673,6 +690,15 @@ window.__ModuleLoader__.load({
       const data = props.data
       const diag = props.diag || {}
       const applyDraft = props.applyDraft
+      const rs = data.reminderState || {}
+      const mutedUntil = draft ? (Number(draft.reminderMutedUntil) || 0) : 0
+      const mutedNow = mutedUntil > Date.now()
+      const lastKindLabels = { work: '连续使用提醒', night: '夜间收工提醒', test: '测试提醒', report: '日报完成通知' }
+      const lastKindLabel = lastKindLabels[rs.lastKind] || (rs.lastKind ? String(rs.lastKind) : '提醒')
+      const lastStateText = rs.lastAttemptAt
+        ? '最近一次提醒：' + lastKindLabel + ' · ' + fmtDateTime(rs.lastAttemptAt) + (rs.lastError ? '（发送失败：' + rs.lastError + '）' : '')
+        : '还没有发送过提醒'
+      const collectorAlive = Boolean(data.collector && data.collector.alive) && data.settings.enabled !== false
       return h('details', { className: 'dsh-h-details' },
         h('summary', null, '采集与隐私设置'),
         draft ? h('div', { className: 'dsh-h-settings' },
@@ -737,6 +763,100 @@ window.__ModuleLoader__.load({
               checked: draft.aiExcludeUncategorized,
               onChange: (v) => applyDraft({ aiExcludeUncategorized: v }),
             }),
+          ),
+
+          h('div', { className: 'dsh-h-group' },
+            h('div', { className: 'dsh-h-group-title' }, '提醒与休息'),
+            h(SwitchRow, {
+              title: '夜间收工提醒',
+              desc: '设定时间后仍在活跃时提醒一次收工；每晚最多一次，窗口默认到次日 04:00。',
+              checked: draft.nightReminderEnabled,
+              onChange: (v) => applyDraft({ nightReminderEnabled: v }),
+            }),
+            h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
+              h(Field, {
+                label: '开始时间',
+                control: h('input', {
+                  type: 'time', className: 'dsh-h-input', style: { width: 96 },
+                  value: draft.nightReminderTime, disabled: !draft.nightReminderEnabled,
+                  onChange: (e) => applyDraft({ nightReminderTime: e.target.value || '23:00' }),
+                }),
+              }),
+              h(Field, {
+                label: '结束时间（次日）',
+                control: h('input', {
+                  type: 'time', className: 'dsh-h-input', style: { width: 96 },
+                  value: draft.nightReminderEnd, disabled: !draft.nightReminderEnabled,
+                  onChange: (e) => applyDraft({ nightReminderEnd: e.target.value || '04:00' }),
+                }),
+              }),
+            ),
+            h(SwitchRow, {
+              title: '连续使用提醒',
+              desc: '连续活跃达到设定分钟数时提醒起来活动；空闲或锁屏会重置计时，提醒后重新计数。',
+              checked: draft.workBreakReminderEnabled,
+              onChange: (v) => applyDraft({ workBreakReminderEnabled: v }),
+            }),
+            h(Field, {
+              label: '提醒间隔（分钟，20–180）',
+              control: h('input', {
+                type: 'number', min: 20, max: 180, step: 5, className: 'dsh-h-input', style: { width: 96 },
+                value: draft.workBreakMinutes, disabled: !draft.workBreakReminderEnabled,
+                onChange: (e) => applyDraft({ workBreakMinutes: e.target.value === '' ? '' : Number(e.target.value) }),
+              }),
+              hint: '默认 50 分钟；空闲判定沿用采集器的空闲阈值（默认 5 分钟）。',
+            }),
+            h(SwitchRow, {
+              title: '报告生成后提醒',
+              desc: '每天自动生成的日报完成后发一条 Windows 通知；手动分析不通知。',
+              checked: draft.reportNotifyEnabled,
+              onChange: (v) => applyDraft({ reportNotifyEnabled: v }),
+            }),
+            h(SwitchRow, {
+              title: '提醒静音时段',
+              desc: '时段内不弹夜间/连续使用提醒；测试提醒与日报通知不受影响。',
+              checked: draft.reminderQuietHoursEnabled,
+              onChange: (v) => applyDraft({ reminderQuietHoursEnabled: v }),
+            }),
+            h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
+              h(Field, {
+                label: '静音开始',
+                control: h('input', {
+                  type: 'time', className: 'dsh-h-input', style: { width: 96 },
+                  value: draft.reminderQuietStart, disabled: !draft.reminderQuietHoursEnabled,
+                  onChange: (e) => applyDraft({ reminderQuietStart: e.target.value || '00:30' }),
+                }),
+              }),
+              h(Field, {
+                label: '静音结束',
+                control: h('input', {
+                  type: 'time', className: 'dsh-h-input', style: { width: 96 },
+                  value: draft.reminderQuietEnd, disabled: !draft.reminderQuietHoursEnabled,
+                  onChange: (e) => applyDraft({ reminderQuietEnd: e.target.value || '07:00' }),
+                }),
+              }),
+            ),
+            h(Field, {
+              label: '提醒静音应用（每行一个进程名，忽略大小写与 .exe；会议/演示时命中不弹提醒）',
+              control: h('textarea', {
+                rows: 4, className: 'dsh-h-textarea', value: draft.reminderMuteAppsText, spellCheck: false,
+                onChange: (e) => applyDraft({ reminderMuteAppsText: e.target.value }),
+              }),
+            }),
+            h('div', { className: 'dsh-h-actions' },
+              h(Button, {
+                variant: 'quiet', onClick: props.onTestReminder,
+                disabled: Boolean(props.reminderTesting) || !collectorAlive,
+                title: collectorAlive ? '' : '采集器未运行或已暂停，无法发送测试提醒',
+              }, props.reminderTesting ? '发送中…' : '发送测试提醒'),
+              mutedNow
+                ? h(Button, { variant: 'quiet', onClick: () => props.onMuteReminders('off'), disabled: props.saving }, '取消静音')
+                : h(Button, { variant: 'quiet', onClick: () => props.onMuteReminders('hour'), disabled: props.saving }, '静音 1 小时'),
+              !mutedNow ? h(Button, { variant: 'quiet', onClick: () => props.onMuteReminders('night'), disabled: props.saving }, '静音到明早 7 点') : null,
+              h('span', { className: 'dsh-h-faint' }, mutedNow ? '已静音至 ' + fmtDateTime(mutedUntil) : '未静音'),
+            ),
+            h('div', { className: 'dsh-h-faint' }, lastStateText),
+            h('div', { className: 'dsh-h-faint' }, '提醒走 Windows 系统通知（托盘气泡），可能被专注助手 / 勿扰模式拦截；默认全部关闭。'),
           ),
 
           h('div', { className: 'dsh-h-group' },
@@ -832,6 +952,7 @@ window.__ModuleLoader__.load({
       const [preview, setPreview] = useState(null)
       const [previewLoading, setPreviewLoading] = useState(false)
       const [previewError, setPreviewError] = useState('')
+      const [reminderTesting, setReminderTesting] = useState(false)
       const dateRef = useRef(null)
       const loadedOnceRef = useRef(false)
       dateRef.current = selectedDate
@@ -912,6 +1033,17 @@ window.__ModuleLoader__.load({
             privacyRules: parseJsonArrayText(draft.privacyRulesText, '隐私规则'),
             aiTitleMode: draft.aiTitleMode,
             aiExcludeUncategorized: Boolean(draft.aiExcludeUncategorized),
+            nightReminderEnabled: Boolean(draft.nightReminderEnabled),
+            nightReminderTime: draft.nightReminderTime,
+            nightReminderEnd: draft.nightReminderEnd,
+            workBreakReminderEnabled: Boolean(draft.workBreakReminderEnabled),
+            workBreakMinutes: Number(draft.workBreakMinutes),
+            reminderQuietHoursEnabled: Boolean(draft.reminderQuietHoursEnabled),
+            reminderQuietStart: draft.reminderQuietStart,
+            reminderQuietEnd: draft.reminderQuietEnd,
+            reminderMuteApps: splitLines(draft.reminderMuteAppsText),
+            reminderMutedUntil: Number(draft.reminderMutedUntil) || 0,
+            reportNotifyEnabled: Boolean(draft.reportNotifyEnabled),
           })
           setDraft(pickDraft(res.settings))
           setPreview(null)
@@ -920,6 +1052,44 @@ window.__ModuleLoader__.load({
         } catch (e) {
           setActionError(String((e && e.message) || e))
           try { await load(data ? data.date : undefined, true) } catch (ignore) { /* ignore */ }
+        } finally {
+          setSaving(false)
+        }
+      }
+
+      async function handleTestReminder() {
+        if (!data || reminderTesting) return
+        setReminderTesting(true); setActionError(''); setNotice('')
+        try {
+          await postJson('/reminders/test', {})
+          flash('测试提醒已排队，最多约 5 秒后出现；若没看到，请检查 Windows 通知 / 专注助手设置')
+          setTimeout(() => { void load(dateRef.current || undefined, true) }, 7000)
+        } catch (e) {
+          setActionError(String((e && e.message) || e))
+        } finally {
+          setReminderTesting(false)
+        }
+      }
+
+      async function handleMuteReminders(kind) {
+        if (!data || saving) return
+        let until = 0
+        if (kind === 'hour') until = Date.now() + 3600000
+        else if (kind === 'night') {
+          const t = new Date()
+          t.setHours(7, 0, 0, 0)
+          if (t.getTime() <= Date.now()) t.setDate(t.getDate() + 1)
+          until = t.getTime()
+        }
+        setSaving(true); setActionError(''); setNotice('')
+        try {
+          const res = await postJson('/settings', { reminderMutedUntil: until })
+          setDraft((prev) => prev ? Object.assign({}, prev, { reminderMutedUntil: res.settings.reminderMutedUntil }) : pickDraft(res.settings))
+          flash(until > 0 ? '提醒已静音至 ' + fmtDateTime(until) + '，可随时取消' : '已取消提醒静音')
+          await load(data.date, true)
+        } catch (e) {
+          setActionError(String((e && e.message) || e))
+          try { await load(data.date, true) } catch (ignore) { /* ignore */ }
         } finally {
           setSaving(false)
         }
@@ -1058,6 +1228,9 @@ window.__ModuleLoader__.load({
           saving,
           settingsDirty,
           applyDraft,
+          reminderTesting,
+          onTestReminder: handleTestReminder,
+          onMuteReminders: handleMuteReminders,
           onSave: handleSaveSettings,
           onRevert: (s) => setDraft(pickDraft(s)),
           onClearMessages: () => { setActionError(''); setNotice('') },

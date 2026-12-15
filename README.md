@@ -8,7 +8,8 @@
 
 - **窗口级采集**：每 5 秒采样一次前台窗口（应用进程名 + 窗口标题 + 是否空闲），不做截屏、不记录按键、不读取剪贴板。UWP 应用（经 `ApplicationFrameHost` 承载）会解析到真实进程；无前台窗口的安全桌面/过渡态不记样本。
 - **诚实的时间口径**：借 ActivityWatch 的 AFK 语义——空闲超阈值时把 AFK 起点回填到最后一次输入（`idleSince`），阈值尾巴不再算活跃；锁屏（WTS `WTSSessionInfoEx`）立即记空闲（锁屏触发起点取检测时刻）。旧样本没有 `idleSince` 时保持原口径兼容。
-- **全天后台**：采集器由 PowerShell 独立运行，并注册当前用户级开机自启（HKCU Run 项 `DSH-Habit-Collector`）；DSH 关掉也照常记录。
+- **全天后台**：采集器由 PowerShell 独立运行，并注册当前用户级开机自启（HKCU Run 项 `DSH-Habit-Collector`）；DSH 关掉也照常记录。插件更新 `collector.ps1` 后，宿主通过心跳里的脚本哈希发现旧进程仍在运行旧脚本，会自动重启采集器（无需手动杀进程）。
+- **提醒与休息（默认关闭）**：采集器内置可选的 Windows 系统通知提醒——**夜间收工提醒**（设定时间后仍在活跃时提醒一次，窗口默认到次日 04:00，每晚最多一次，文案带今天已活跃约多少分钟）、**连续使用提醒**（连续活跃达到设定分钟数提醒活动，默认 50 分钟；空闲/锁屏会重置计时）。配套**临时静音**（面板一键静音 1 小时 / 到明早 7 点 / 取消）、**提醒静音时段**、**提醒静音应用**（会议/演示进程在前台时不弹）、**发送测试提醒**；可选的**日报生成后提醒**在每天自动生成日报完成后发一条通知（手动分析不通知）。提醒只依据本地时间、空闲/锁屏状态与前台进程名，不经过 AI、不新增采集内容。
 - **每天 AI 日报**：默认每天 **22:00** 自动生成当天日报；如果那个时间 DSH 没开，下次启动时会补跑前一天。模型调用走 DSH 宿主的 `llm` 服务（跟随当前默认模型，也可在插件配置里指定 provider/model），不新建聊天会话。超时/429/5xx/网络类瞬态错误按 `llmMaxRetries` 指数退避重试；4xx 与模型输出不合法不重试。
 - **可执行建议**：输出固定结构 JSON（今日概览、专注时段、干扰与碎片、3–5 条带证据的改进建议、明天试一件事），校验后渲染为 Markdown 与 JSON 存入本机。
 - **本地规则分类**：内置开发/文档/沟通/浏览/娱乐预设，可用 JSON 规则自定义层级分类（regex、priority、private）；私有分类与勾选的「排除未分类」会在送入 AI 前整段剔除（面板本地仍可见）。应用/标题/分类时长、标题数量、专注块中位数都进入 AI 上下文。
@@ -25,7 +26,7 @@
 1. 插件把 `collector/collector.ps1` 复制到数据目录，并生成隐藏启动器 `launcher.vbs`；
 2. 在 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 写入当前用户的开机自启项；
 3. 立刻启动一个采集器实例（单实例互斥锁，不会重复启动）；
-4. 每分钟巡检心跳，采集器退出会自动拉起。
+4. 每 30 秒巡检心跳，采集器退出会自动拉起；发现运行中采集器的脚本哈希与部署的新脚本不一致时自动重启。
 
 ## 数据放在哪里
 
@@ -37,11 +38,14 @@
 | `reports/YYYY-MM-DD.json` / `.md` | AI 日报结构化数据与 Markdown，不自动删除 |
 | `overrides.json` | 面板里保存的设置覆盖项 |
 | `settings.json` | 生效设置的快照，供采集器读取 |
-| `state/collector.json` / `collector.pid` | 采集器心跳与 PID |
+| `state/collector.json` / `collector.pid` | 采集器心跳与 PID（心跳含 `scriptHash` 供版本自检） |
 | `state/analysis.json` | 每天分析状态（成功/失败/自动尝试标记） |
+| `state/reminders.json` | 提醒状态：本晚已提醒的日期（`nightFiredOn`）、最近一次提醒时间/类型/文案/错误 |
+| `state/toast-request.json` | 待发的系统通知请求（面板“测试提醒”或日报完成通知排队；采集器取走即删） |
+| `state/toasts/` | 采集器投递通知时的临时载荷文件（通常即用即删） |
 | `collector.ps1` / `launcher.vbs` | 部署到数据目录的采集器副本与隐藏启动器 |
 
-面板设置可改：采集开关、开机自启、自动分析开关与时间、本地日报脱敏、排除应用、排除标题关键词、隐私规则（JSON）、分类规则（JSON）、发给 AI 的标题档位、未分类是否进 AI。采样间隔、空闲阈值、保留天数、脱敏正则、默认分类开关、模型/超时/重试次数在插件配置（`cordis.patch.yml` 的 `config`）里改。
+面板设置可改：采集开关、开机自启、自动分析开关与时间、本地日报脱敏、排除应用、排除标题关键词、隐私规则（JSON）、分类规则（JSON）、发给 AI 的标题档位、未分类是否进 AI；**提醒与休息**里还有夜间收工提醒（开关 + 开始/结束时间）、连续使用提醒（开关 + 分钟数）、报告生成后提醒、提醒静音时段、提醒静音应用、发送测试提醒、静音 1 小时 / 静音到明早 7 点 / 取消静音，并显示最近一次提醒状态。采样间隔、空闲阈值、保留天数、脱敏正则、默认分类开关、模型/超时/重试次数、提醒默认值在插件配置（`cordis.patch.yml` 的 `config`）里改；提醒在面板保存后写入 `settings.json` 的 `reminders` 块，采集器每轮读取。
 
 ## 配置项（插件 config）
 
@@ -61,6 +65,16 @@
 | `categories` | `[]` | 追加/自定义分类规则：`{ name: "工作 > 开发", regex, priority?, private? }`；regex 忽略大小写匹配应用名或标题；默认 rank=深度×10，同分后规则胜；`private:true` 不进 AI |
 | `aiTitleMode` | `"redacted"` | `redacted`：聚合统计 + 脱敏标题；`none`：仅统计，不发送任何窗口标题 |
 | `aiExcludeUncategorized` | `false` | 未命中任何分类的活动是否也排除出 AI 上下文（本地面板/原始数据仍保留） |
+| `nightReminderEnabled` | `false` | 夜间收工提醒开关；到 `nightReminderTime` 后仍在活跃时提醒一次，每晚最多一次 |
+| `nightReminderTime` | `"23:00"` | 夜间收工提醒开始时间（本地 HH:MM） |
+| `nightReminderEnd` | `"04:00"` | 夜间窗口结束（次日 HH:MM）；窗口外不补发 |
+| `workBreakReminderEnabled` | `false` | 连续使用提醒开关；空闲/锁屏会重置连续计时 |
+| `workBreakMinutes` | `50` | 连续使用提醒间隔（20–180 分钟） |
+| `reminderQuietHoursEnabled` | `false` | 提醒静音时段开关（只影响夜间/连续使用提醒） |
+| `reminderQuietStart` / `reminderQuietEnd` | `"00:30"` / `"07:00"` | 静音时段起止（本地 HH:MM，支持跨午夜） |
+| `reminderMuteApps` | 会议类默认列表 | 这些应用在前台时不弹夜间/连续使用提醒（进程名，忽略大小写与 `.exe`；默认含腾讯会议、Zoom、Teams、Webex、钉钉等） |
+| `reminderMutedUntil` | `0` | 临时静音截止毫秒时间戳；0 = 未静音；面板的静音按钮直接写这个值 |
+| `reportNotifyEnabled` | `false` | 每天自动生成的日报完成后发一条 Windows 通知（手动分析不通知） |
 | `rawKeepDays` | `14` | 原始采样保留天数，0 = 永久 |
 | `redactLocalReports` | `true` | 渲染后的 Markdown 日报也做一次脱敏 |
 | `redactPatterns` | `[]` | 额外脱敏正则（全局、忽略大小写） |
@@ -87,6 +101,11 @@
 - `privacyRules` 新规则对采集即时生效，聚合与 AI 预览/分析读时也会按当前规则重新过滤旧原始数据；但磁盘上旧的 JSONL 行不会自动改写（等 `rawKeepDays` 轮转或手动清理）。
 - 每个 AI 请求的 title 档位由 `aiTitleMode` 决定；`redacted` 默认仍会发送脱敏标题，只有设为 `none` 才完全不发标题。预览面板展示的就是实际发送的载荷与提示词。
 - 若 DSH 在分析进行中被关闭，状态文件可能保留 `running`；下次打开面板会显示“上次分析被中断，请重新分析”。
+- **提醒边界**：提醒由采集器通过 Windows 托盘气泡/系统通知发送（`NotifyIcon.ShowBalloonTip`），可能被 Windows 专注助手、勿扰模式或通知设置拦截；面板“发送测试提醒”会在约 5 秒内显示一条测试通知用于确认通道。提醒默认全部关闭，不锁屏、不打断、不使用 AI，也不新增采集。
+- **夜间提醒口径**：只在 [nightReminderTime, nightReminderEnd) 夜间窗口内、当前未空闲/未锁屏、且此刻没有命中临时静音/静音时段/静音应用时发送；每晚按“开始日”记一次（跨午夜按前一天记），状态写入 `state/reminders.json`，采集器重启不会重复提醒。若到点时已空闲/锁屏或处于静音，窗口内恢复活跃后仍会补发一次（前提是未命中静音条件）。
+- **连续使用口径**：按“连续活跃”计时——当前未空闲、未锁屏且非静音条件时累计；一旦空闲/锁屏或提醒发出就重新计时。空闲判定沿用采集器 `idleThresholdSec`（默认 5 分钟），所以短于该阈值的短暂离开不会重置计时。静音/勿扰/静音应用期间不弹提醒，但计时不清零（恢复后若已超时会立刻提醒一次）。看视频/读长文等无键鼠输入场景会被判为空闲，不会触发久坐提醒。
+- **今日活跃时长估算**：夜间提醒文案里的“今天已活跃约 X”是采集器从今天 raw 文件中非 idle 样本数 × 采样间隔估算的，未做 `idleSince` 尾部精修与排除图标定；用于提醒文案，与面板/AI 的精确聚合（`aggregateSamples`）可能存在分钟级差异。
+- **提醒设置**：提醒相关字段保存时严格校验（HH:MM、分钟 20–180、静音应用数组最多 100 项等）；`reminderMutedUntil` 是毫秒时间戳。提醒应用名单只用于抑制弹窗，不改变采集或隐私规则；匹配使用隐私处理前的前台进程名（隐私 redact 不影响静音判断）。
 
 ## 开发与测试
 
@@ -101,7 +120,7 @@ npm test               # 单元测试（node --test --test-isolation=none）
 ```
 index.js                Host 插件：路由、调度、LLM 调用、采集器同步
 client.js               右侧栏面板（React，经 DSH Client 模块加载器）
-lib/                    store / aggregate / ai-context / categories / privacy / retry / analyze / schedule / api / collector-control / dates
+lib/                    store / aggregate / ai-context / categories / privacy / retry / reminders / analyze / schedule / api / collector-control / dates
 collector/collector.ps1 Windows PowerShell 5.1 采集器（ASCII 源码）
 tests/                  单元测试
 locale/zh.json, en.json 插件管理页标题与描述

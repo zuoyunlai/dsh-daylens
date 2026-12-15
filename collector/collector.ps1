@@ -5,7 +5,8 @@
 param(
   [string]$DataDir = "",
   [int]$MaxSamples = 0,
-  [string]$MutexName = "Local\dsh-habit-collector"
+  [string]$MutexName = "Local\dsh-habit-collector",
+  [string]$ToastFile = ""
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,7 +16,7 @@ if ([string]::IsNullOrWhiteSpace($DataDir)) {
 }
 $rawDir = Join-Path $DataDir 'raw'
 $stateDir = Join-Path $DataDir 'state'
-# Default redaction text "已隐藏" as Unicode code points so this source stays ASCII-only for PowerShell 5.1.
+# Default redaction text (the Chinese word for "hidden") as Unicode code points so this source stays ASCII-only for PowerShell 5.1.
 $privacyDefaultReplacement = ([string][char]0x5DF2) + [char]0x9690 + [char]0x85CF
 $settingsPath = Join-Path $DataDir 'settings.json'
 $beatPath = Join-Path $stateDir 'collector.json'
@@ -36,6 +37,101 @@ function Write-ErrLog([string]$msg) {
 
 function Get-NowMs {
   return [System.DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+}
+
+function Show-HabitBalloon([string]$title, [string]$body) {
+  try {
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+    $ni = New-Object System.Windows.Forms.NotifyIcon
+    $ni.Icon = [System.Drawing.SystemIcons]::Information
+    $ni.Visible = $true
+    $ni.ShowBalloonTip(8000, $title, $body, [System.Windows.Forms.ToolTipIcon]::Info)
+    Start-Sleep -Milliseconds 8500
+    $ni.Visible = $false
+    $ni.Dispose()
+  } catch {
+    Write-ErrLog ('balloon failed: ' + [string]$_.Exception.Message)
+  }
+}
+
+function ConvertFrom-ClockMinutes([string]$value) {
+  if ([string]::IsNullOrWhiteSpace($value)) { return -1 }
+  $m = [regex]::Match($value.Trim(), '^(\d{1,2}):(\d{2})$')
+  if (-not $m.Success) { return -1 }
+  $hh = [int]$m.Groups[1].Value
+  $mi = [int]$m.Groups[2].Value
+  if ($hh -lt 0 -or $hh -gt 23 -or $mi -lt 0 -or $mi -gt 59) { return -1 }
+  return ($hh * 60 + $mi)
+}
+
+function Test-ClockWindow([int]$minuteOfDay, [int]$startMin, [int]$endMin) {
+  if ($startMin -lt 0 -or $endMin -lt 0 -or $startMin -eq $endMin) { return $false }
+  if ($startMin -lt $endMin) { return ($minuteOfDay -ge $startMin -and $minuteOfDay -lt $endMin) }
+  return ($minuteOfDay -ge $startMin -or $minuteOfDay -lt $endMin)
+}
+
+function Get-TodayActiveMinutes([int]$sampleMs) {
+  try {
+    $dayFile = Join-Path $rawDir ((Get-Date).ToString('yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture) + '.jsonl')
+    if (-not [System.IO.File]::Exists($dayFile)) { return 0 }
+    $text = [System.IO.File]::ReadAllText($dayFile, [System.Text.Encoding]::UTF8)
+    $count = [regex]::Matches($text, '"idle":false').Count
+    return [int][Math]::Round((([double]$count * [double]$sampleMs) / 60000.0))
+  } catch { return 0 }
+}
+
+# Spawns a short-lived copy of this script in -ToastFile mode, detached from the sample loop.
+function Send-HabitToast([string]$title, [string]$body, [string]$kind) {
+  try {
+    $toastDir = Join-Path $stateDir 'toasts'
+    [void][System.IO.Directory]::CreateDirectory($toastDir)
+    $file = Join-Path $toastDir ('toast-' + $PID + '-' + (Get-NowMs) + '.json')
+    $payloadJson = '{"title":' + (ConvertTo-HabitJson $title) + ',"text":' + (ConvertTo-HabitJson $body) + '}'
+    [System.IO.File]::WriteAllText($file, $payloadJson, $utf8)
+    $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $argLine = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $PSCommandPath + '" -ToastFile "' + $file + '"'
+    $null = Start-Process -FilePath $psExe -ArgumentList $argLine -WindowStyle Hidden -PassThru
+    $script:lastAttemptAt = Get-NowMs
+    $script:lastKind = $kind
+    $script:lastText = $body
+    $script:lastError = ''
+    return $true
+  } catch {
+    $msg = [string]$_.Exception.Message
+    $script:lastAttemptAt = Get-NowMs
+    $script:lastKind = $kind
+    $script:lastText = $body
+    $script:lastError = $msg
+    Write-ErrLog ('toast spawn failed: ' + $msg)
+    return $false
+  }
+}
+
+function Save-ReminderState {
+  try {
+    $json = '{"v":1,"nightFiredOn":' + (ConvertTo-HabitJson ([string]$script:nightFiredOn)) + ',"lastAttemptAt":' + [int64]$script:lastAttemptAt + ',"lastKind":' + (ConvertTo-HabitJson ([string]$script:lastKind)) + ',"lastText":' + (ConvertTo-HabitJson ([string]$script:lastText)) + ',"lastError":' + (ConvertTo-HabitJson ([string]$script:lastError)) + '}'
+    $stateFile = Join-Path $stateDir 'reminders.json'
+    $tmpState = $stateFile + '.tmp'
+    [System.IO.File]::WriteAllText($tmpState, $json, $utf8)
+    [System.IO.File]::Copy($tmpState, $stateFile, $true)
+    [System.IO.File]::Delete($tmpState)
+  } catch { }
+}
+
+if (-not [string]::IsNullOrWhiteSpace($ToastFile)) {
+  try {
+    $payloadText = [System.IO.File]::ReadAllText($ToastFile, [System.Text.Encoding]::UTF8)
+    $payload = $payloadText | ConvertFrom-Json
+    $toastTitle = [string]$payload.title
+    $toastBody = [string]$payload.text
+    if (-not $toastTitle) { $toastTitle = 'DSH Habit' }
+    Show-HabitBalloon $toastTitle $toastBody
+  } catch {
+    Write-ErrLog ('toast mode error: ' + [string]$_.Exception.Message)
+  }
+  try { if ([System.IO.File]::Exists($ToastFile)) { [System.IO.File]::Delete($ToastFile) } } catch { }
+  exit 0
 }
 
 function ConvertTo-HabitJson([string]$s) {
@@ -150,6 +246,35 @@ try {
   $sampleCount = 0
   $idleSince = $null
   $lastErr = ''
+  $workStreakStart = $null
+
+  $scriptHash = ''
+  try {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $scriptBytes = [System.IO.File]::ReadAllBytes($PSCommandPath)
+    $hashBytes = $sha.ComputeHash($scriptBytes)
+    $scriptHash = -join ($hashBytes | ForEach-Object { $_.ToString('x2') })
+    $sha.Dispose()
+  } catch { $scriptHash = '' }
+
+  $script:nightFiredOn = ''
+  $script:lastAttemptAt = [int64]0
+  $script:lastKind = ''
+  $script:lastText = ''
+  $script:lastError = ''
+  try {
+    $remStateFile = Join-Path $stateDir 'reminders.json'
+    if ([System.IO.File]::Exists($remStateFile)) {
+      $remSaved = [System.IO.File]::ReadAllText($remStateFile, $utf8) | ConvertFrom-Json
+      if ($null -ne $remSaved) {
+        if ($null -ne $remSaved.nightFiredOn) { $script:nightFiredOn = [string]$remSaved.nightFiredOn }
+        try { $script:lastAttemptAt = [int64]$remSaved.lastAttemptAt } catch { }
+        if ($null -ne $remSaved.lastKind) { $script:lastKind = [string]$remSaved.lastKind }
+        if ($null -ne $remSaved.lastText) { $script:lastText = [string]$remSaved.lastText }
+        if ($null -ne $remSaved.lastError) { $script:lastError = [string]$remSaved.lastError }
+      }
+    }
+  } catch { }
 
   try {
     while ($true) {
@@ -201,6 +326,50 @@ try {
         }
       }
 
+      $remNightEnabled = $false
+      $remNightStart = -1
+      $remNightEnd = -1
+      $remWorkEnabled = $false
+      $remWorkMinutes = 50
+      $remQuietEnabled = $false
+      $remQuietStart = -1
+      $remQuietEnd = -1
+      $remMutedUntil = 0.0
+      $remMuteApps = @()
+      $remWorkTitle = ''
+      $remWorkBody = ''
+      $remNightTitle = ''
+      $remNightBodyHours = ''
+      $remNightBodyMinutes = ''
+      if ($null -ne $settings -and $null -ne $settings.reminders) {
+        $rem = $settings.reminders
+        try { if ($rem.nightEnabled -eq $true) { $remNightEnabled = $true } } catch { }
+        try { $remNightStart = ConvertFrom-ClockMinutes ([string]$rem.nightTime) } catch { $remNightStart = -1 }
+        try { $remNightEnd = ConvertFrom-ClockMinutes ([string]$rem.nightEnd) } catch { $remNightEnd = -1 }
+        try { if ($rem.workEnabled -eq $true) { $remWorkEnabled = $true } } catch { }
+        try { $v = [int]$rem.workMinutes; if ($v -ge 20 -and $v -le 180) { $remWorkMinutes = $v } } catch { }
+        try { if ($rem.quietEnabled -eq $true) { $remQuietEnabled = $true } } catch { }
+        try { $remQuietStart = ConvertFrom-ClockMinutes ([string]$rem.quietStart) } catch { $remQuietStart = -1 }
+        try { $remQuietEnd = ConvertFrom-ClockMinutes ([string]$rem.quietEnd) } catch { $remQuietEnd = -1 }
+        try { $v = [double]$rem.mutedUntil; if ($v -gt 0) { $remMutedUntil = $v } } catch { }
+        if ($null -ne $rem.muteApps) {
+          foreach ($a in @($rem.muteApps)) {
+            if ($null -ne $a) {
+              $n = ([string]$a).Trim().ToLowerInvariant()
+              if ($n.EndsWith('.exe')) { $n = $n.Substring(0, $n.Length - 4) }
+              if ($n) { $remMuteApps += $n }
+            }
+          }
+        }
+        if ($null -ne $rem.messages) {
+          try { $remWorkTitle = [string]$rem.messages.workTitle } catch { }
+          try { $remWorkBody = [string]$rem.messages.workBody } catch { }
+          try { $remNightTitle = [string]$rem.messages.nightTitle } catch { }
+          try { $remNightBodyHours = [string]$rem.messages.nightBodyHours } catch { }
+          try { $remNightBodyMinutes = [string]$rem.messages.nightBodyMinutes } catch { }
+        }
+      }
+
       $hwnd = [HabitNative]::GetForegroundWindow()
       $title = ''
       $app = ''
@@ -239,6 +408,9 @@ try {
           }
         }
       } else { $app = '' }
+
+      $originalAppKey = $app.Trim().ToLowerInvariant()
+      if ($originalAppKey.EndsWith('.exe')) { $originalAppKey = $originalAppKey.Substring(0, $originalAppKey.Length - 4) }
 
       $skipped = $false
       $appKey = $app.Trim().ToLowerInvariant()
@@ -295,13 +467,87 @@ try {
       }
 
       $sampleCount += 1
-      $beat = '{"v":1,"pid":' + $myPid + ',"startedAt":' + $startedAt + ',"lastBeat":' + $nowMs + ',"samples":' + $sampleCount + '}'
+      $beat = '{"v":1,"pid":' + $myPid + ',"startedAt":' + $startedAt + ',"lastBeat":' + $nowMs + ',"samples":' + $sampleCount + ',"scriptHash":' + (ConvertTo-HabitJson $scriptHash) + '}'
       try {
         $tmpBeat = $beatPath + '.tmp'
         [System.IO.File]::WriteAllText($tmpBeat, $beat, $utf8)
         [System.IO.File]::Copy($tmpBeat, $beatPath, $true)
         [System.IO.File]::Delete($tmpBeat)
       } catch { }
+
+      # Reminders and queued Windows notifications (test button / daily report ready).
+      try {
+        $nowLocal = Get-Date
+        $minuteOfDay = [int]$nowLocal.Hour * 60 + [int]$nowLocal.Minute
+        $todayStr = $nowLocal.ToString('yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture)
+        $yesterdayStr = $nowLocal.AddDays(-1).ToString('yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture)
+        $nowClock = $nowLocal.ToString('HH:mm', [System.Globalization.CultureInfo]::InvariantCulture)
+
+        # 1) queued toast requests written by the DSH host (test reminder / report generated).
+        $toastReqFile = Join-Path $stateDir 'toast-request.json'
+        if ([System.IO.File]::Exists($toastReqFile)) {
+          try {
+            $reqText = [System.IO.File]::ReadAllText($toastReqFile, $utf8)
+            [System.IO.File]::Delete($toastReqFile)
+            if (-not [string]::IsNullOrWhiteSpace($reqText)) {
+              $reqObj = $reqText | ConvertFrom-Json
+              $reqAt = 0.0
+              try { $reqAt = [double]$reqObj.at } catch { $reqAt = 0.0 }
+              $ageMs = [double]$nowMs - $reqAt
+              if ($ageMs -ge 0 -and $ageMs -le 120000) {
+                $reqKind = [string]$reqObj.kind
+                if (-not $reqKind) { $reqKind = 'test' }
+                [void](Send-HabitToast ([string]$reqObj.title) ([string]$reqObj.text) $reqKind)
+                Save-ReminderState
+              }
+            }
+          } catch { Write-ErrLog ('toast request error: ' + [string]$_.Exception.Message) }
+        }
+
+        # 2) reminder gates: temp mute, quiet hours and foreground mute apps suppress both reminders.
+        $muteAppHit = $false
+        if ($originalAppKey -and $remMuteApps.Count -gt 0 -and ($remMuteApps -contains $originalAppKey)) { $muteAppHit = $true }
+        $mutedBySetting = ($remMutedUntil -gt [double]$nowMs)
+        $quietNow = ($remQuietEnabled -and (Test-ClockWindow $minuteOfDay $remQuietStart $remQuietEnd))
+        $blocked = ($mutedBySetting -or $quietNow -or $muteAppHit)
+        $activeNow = ((-not $isIdle) -and (-not $skipNoWindow) -and ($hwnd -ne [System.IntPtr]::Zero))
+
+        # Continuous-activity timer: only active (non-idle, unlocked, foreground) polls count.
+        if (-not $activeNow) { $workStreakStart = $null }
+        elseif ($null -eq $workStreakStart) { $workStreakStart = [int64]$nowMs }
+
+        $firedNight = $false
+        if ($remNightEnabled -and $activeNow -and (-not $blocked) -and $remNightStart -ge 0 -and $remNightEnd -ge 0 -and $remNightStart -ne $remNightEnd -and (Test-ClockWindow $minuteOfDay $remNightStart $remNightEnd)) {
+          $nightKey = ''
+          if ($remNightStart -lt $remNightEnd) { $nightKey = $todayStr }
+          elseif ($minuteOfDay -ge $remNightStart) { $nightKey = $todayStr }
+          else { $nightKey = $yesterdayStr }
+          if ($nightKey -and ($nightKey -ne [string]$script:nightFiredOn)) {
+            $activeMinutes = Get-TodayActiveMinutes $sampleMs
+            $hours = [int][Math]::Floor($activeMinutes / 60)
+            $mins = $activeMinutes % 60
+            $nightBody = $remNightBodyMinutes
+            if ($activeMinutes -ge 60) { $nightBody = $remNightBodyHours }
+            $nightBody = $nightBody.Replace('{time}', $nowClock).Replace('{hours}', [string]$hours).Replace('{minutes}', [string]$mins)
+            [void](Send-HabitToast $remNightTitle $nightBody 'night')
+            $script:nightFiredOn = $nightKey
+            Save-ReminderState
+            $firedNight = $true
+            $workStreakStart = [int64]$nowMs
+          }
+        }
+
+        if ((-not $firedNight) -and $remWorkEnabled -and $activeNow -and (-not $blocked) -and $null -ne $workStreakStart) {
+          $limitMs = [double]$remWorkMinutes * 60000.0
+          $elapsedMs = [double]$nowMs - [double]$workStreakStart
+          if ($elapsedMs -ge $limitMs) {
+            $workBody = $remWorkBody.Replace('{minutes}', [string]$remWorkMinutes)
+            [void](Send-HabitToast $remWorkTitle $workBody 'work')
+            Save-ReminderState
+            $workStreakStart = [int64]$nowMs
+          }
+        }
+      } catch { Write-ErrLog ('reminder error: ' + [string]$_.Exception.Message) }
 
       if ($MaxSamples -gt 0 -and $sampleCount -ge $MaxSamples) { break }
       Start-Sleep -Milliseconds $sampleMs

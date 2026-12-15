@@ -6,8 +6,9 @@ import path from 'node:path'
 import {
   resolveDataDir, ensureDirs, readEffectiveSettings, writeEffectiveSnapshot, readSamples,
   listReportDates, readReport, writeReport, readAnalysisState, writeAnalysisState, cleanupRaw,
-  atomicWrite, pathsOf,
+  atomicWrite, pathsOf, queueToastRequest,
 } from './lib/store.js'
+import { REMINDER_MESSAGES, REMINDER_MUTE_APPS_DEFAULT, shouldNotifyReportReady } from './lib/reminders.js'
 import { aggregateSamples } from './lib/aggregate.js'
 import { buildAiContext } from './lib/ai-context.js'
 import {
@@ -56,6 +57,17 @@ export const Config = Schema
       excludeApps: Schema.array(Schema.string()).default([]).description('在默认排除之外额外排除的应用（进程名，忽略大小写与 .exe 后缀）。命中的样本不会被写入。'),
       excludeTitleKeywords: Schema.array(Schema.string()).default([]).description('在默认排除之外额外排除的窗口标题关键词（子串，忽略大小写）。'),
       privacyRules: Schema.array(Schema.object({ pattern: Schema.string(), field: Schema.string(), action: Schema.string(), replacement: Schema.string() })).default([]).description("正则隐私规则：{ pattern, field:'app'|'title', action:'drop'|'redact', replacement? }。drop 整条不写；redact 把字段替换为默认 '已隐藏' 或自定义文本并保留时长统计。采集器写入前应用，聚合读时也按当前规则重新过滤旧原始数据。"),
+      nightReminderEnabled: Schema.boolean().default(false).description('夜间收工提醒：到设定时间后仍在活跃时发一次 Windows 通知（每晚最多一次）。默认关闭。'),
+      nightReminderTime: Schema.string().default('23:00').description('夜间收工提醒开始时间（本地 HH:MM）。'),
+      nightReminderEnd: Schema.string().default('04:00').description('夜间收工提醒窗口结束时间（次日 HH:MM）；窗口外不补发。'),
+      workBreakReminderEnabled: Schema.boolean().default(false).description('连续使用提醒：连续活跃达到 workBreakMinutes 时发一次 Windows 通知，默认关闭。'),
+      workBreakMinutes: Schema.number().min(20).max(180).default(50).description('连续使用提醒的间隔分钟数（20–180，默认 50）。'),
+      reminderQuietHoursEnabled: Schema.boolean().default(false).description('提醒静音时段：该时段内不弹夜间/连续使用提醒。'),
+      reminderQuietStart: Schema.string().default('00:30').description('提醒静音时段开始（本地 HH:MM）。'),
+      reminderQuietEnd: Schema.string().default('07:00').description('提醒静音时段结束（本地 HH:MM）。'),
+      reminderMuteApps: Schema.array(Schema.string()).default([...REMINDER_MUTE_APPS_DEFAULT]).description('提醒静音应用：这些应用在前台时不弹提醒（会议/演示用；进程名，忽略大小写与 .exe）。'),
+      reminderMutedUntil: Schema.number().default(0).description('临时静音截止时间（毫秒时间戳）；0 = 未静音。面板的“静音 1 小时”会写这个值。'),
+      reportNotifyEnabled: Schema.boolean().default(false).description('每天自动生成的日报完成后，发一条 Windows 通知（手动分析不通知）。'),
       rawKeepDays: Schema.number().min(0).max(365).default(14).description('原始采样保留天数；0 = 永久保留。日报不会自动删除。'),
       redactLocalReports: Schema.boolean().default(true).description('渲染后的 Markdown 日报也做一次脱敏（URL 参数、邮箱、长 Token）。'),
       redactPatterns: Schema.array(Schema.string()).default([]).description('额外的脱敏正则（全局、忽略大小写），只影响发送给模型和日报的文本，不改写原始采样。'),
@@ -227,6 +239,16 @@ export function apply(ctx, config = {}) {
             provider: target.provider, model: target.model,
           }
           await writeAnalysisState(dataDir, stateMap)
+          // Let the always-on collector show the "daily report ready" notification on its next tick.
+          if (shouldNotifyReportReady({ trigger, settings, now: Date.now() })) {
+            try {
+              await queueToastRequest(dataDir, {
+                title: REMINDER_MESSAGES.reportTitle,
+                text: REMINDER_MESSAGES.reportText,
+                kind: 'report',
+              })
+            } catch { /* notification queue failure must never hide a successful report */ }
+          }
           return await readReport(dataDir, date)
         } catch (error) {
           const message = String(error?.message || error).slice(0, 500)
