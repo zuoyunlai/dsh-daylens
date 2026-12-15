@@ -8,20 +8,229 @@ window.__ModuleLoader__.load({
     const { useState, useEffect, useCallback, useRef } = React
 
     const API = '/dsh-habit/api'
+    const ROOT_CLASS = 'dsh-habit-root'
+
+    /* ------------------------------------------------------------------
+     * Design tokens. Every colour resolves through the host CSS variables so
+     * the panel inherits the DSH light/dark theme. Each usage carries a neutral
+     * fallback, and `color-mix` tints are always written *after* a plain
+     * fallback declaration, so engines without color-mix keep the fallback.
+     * ------------------------------------------------------------------ */
     const C = {
-      primary: 'var(--dsw-alias-label-primary)',
-      secondary: 'var(--dsw-alias-label-secondary, var(--dsw-alias-label-tertiary))',
-      tertiary: 'var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary))',
-      brand: 'var(--dsw-alias-brand-primary)',
-      border: 'var(--dsw-alias-border-l1)',
-      borderStrong: 'var(--dsw-alias-border-l2)',
-      layer1: 'var(--dsw-alias-bg-layer-1)',
-      layer2: 'var(--dsw-alias-bg-layer-2)',
+      primary: 'var(--dsw-alias-label-primary, #1f2328)',
+      secondary: 'var(--dsw-alias-label-secondary, #5b6472)',
+      tertiary: 'var(--dsw-alias-label-tertiary, #8b95a3)',
+      brand: 'var(--dsw-alias-brand-primary, #2f6fed)',
+      border: 'var(--dsw-alias-border-l1, #e3e6ea)',
+      borderStrong: 'var(--dsw-alias-border-l2, #cfd4da)',
+      layer1: 'var(--dsw-alias-bg-layer-1, transparent)',
+      layer2: 'var(--dsw-alias-bg-layer-2, rgba(127,127,127,0.08))',
+      hover: 'var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,0.12))',
       error: 'var(--dsw-alias-label-error, #d9534f)',
       warn: 'var(--dsw-alias-state-warn-primary, #b7791f)',
       onBrand: 'var(--dsw-alias-label-on-color, #ffffff)',
-      radius: 'var(--dsw-radius-md, 8px)',
+      mono: 'var(--dsw-font-markdown-code-font-family, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)',
     }
+
+    /* Scoped stylesheet. Every selector is bound to .dsh-habit-root, so the
+     * host UI is never touched. The tag is rendered inside the panel and is
+     * therefore removed together with it. */
+    const CSS = [
+      '.dsh-habit-root{',
+      '--dsh-h-primary:var(--dsw-alias-label-primary,#1f2328);',
+      '--dsh-h-secondary:var(--dsw-alias-label-secondary,#5b6472);',
+      '--dsh-h-tertiary:var(--dsw-alias-label-tertiary,#8b95a3);',
+      '--dsh-h-brand:var(--dsw-alias-brand-primary,#2f6fed);',
+      '--dsh-h-border:var(--dsw-alias-border-l1,#e3e6ea);',
+      '--dsh-h-border-strong:var(--dsw-alias-border-l2,#cfd4da);',
+      '--dsh-h-hover:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,0.12));',
+      '--dsh-h-panel:var(--dsw-alias-bg-layer-1,transparent);',
+      '--dsh-h-sunken:var(--dsw-alias-bg-layer-2,rgba(127,127,127,0.08));',
+      '--dsh-h-error:var(--dsw-alias-label-error,#d9534f);',
+      '--dsh-h-warn:var(--dsw-alias-state-warn-primary,#b7791f);',
+      '--dsh-h-on-brand:var(--dsw-alias-label-on-color,#ffffff);',
+      '--dsh-h-mono:var(--dsw-font-markdown-code-font-family,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);',
+      'height:100%;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;',
+      'padding:14px 16px 34px;display:flex;flex-direction:column;gap:0;',
+      'font-size:12.5px;line-height:1.6;color:var(--dsh-h-primary);',
+      'font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;}',
+      '.dsh-habit-root *{box-sizing:border-box}',
+      '.dsh-habit-root h2,.dsh-habit-root h3,.dsh-habit-root p{margin:0}',
+      '.dsh-habit-root button{font:inherit;color:inherit;letter-spacing:inherit}',
+      '.dsh-habit-root :focus-visible{outline:2px solid var(--dsh-h-brand);outline-offset:2px;border-radius:6px}',
+      '.dsh-h-wrap{min-width:0;overflow-wrap:anywhere}',
+      '.dsh-h-faint{color:var(--dsh-h-tertiary);font-size:11px;line-height:1.6;overflow-wrap:anywhere}',
+      /* header */
+      '.dsh-h-header{display:flex;align-items:center;gap:10px;justify-content:space-between;min-width:0}',
+      '.dsh-h-brand{display:flex;align-items:center;gap:10px;min-width:0}',
+      '.dsh-h-mark{width:30px;height:30px;flex:none;border-radius:9px;display:flex;align-items:center;justify-content:center;',
+      'color:var(--dsh-h-brand);background:var(--dsh-h-sunken);',
+      'background:color-mix(in srgb,var(--dsh-h-brand) 14%,transparent);',
+      'border:1px solid var(--dsh-h-border)}',
+      '.dsh-h-title{font-size:15px;font-weight:650;letter-spacing:.02em;line-height:1.25}',
+      '.dsh-h-head-actions{display:flex;align-items:center;gap:6px;flex:none}',
+      '.dsh-h-pill{display:inline-flex;align-items:center;gap:6px;padding:1px 9px 1px 8px;border-radius:999px;font-size:11px;',
+      'line-height:1.8;white-space:nowrap;border:1px solid var(--dsh-h-border);color:var(--dsh-h-secondary);',
+      'background:var(--dsh-h-panel);background:color-mix(in srgb,var(--dsh-h-secondary) 8%,transparent)}',
+      '.dsh-h-pill[data-tone="ok"]{color:var(--dsh-h-brand)}',
+      '.dsh-h-pill[data-tone="warn"]{color:var(--dsh-h-warn)}',
+      '.dsh-h-pill[data-tone="error"]{color:var(--dsh-h-error)}',
+      '.dsh-h-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}',
+      /* buttons */
+      '.dsh-h-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:4px 10px;font-size:12px;',
+      'line-height:1.6;border-radius:7px;border:1px solid var(--dsh-h-border);background:var(--dsh-h-panel);',
+      'color:var(--dsh-h-primary);cursor:pointer;white-space:nowrap;',
+      'transition:background-color .12s ease,border-color .12s ease,color .12s ease}',
+      '.dsh-h-btn:hover:not(:disabled){background:var(--dsh-h-hover);border-color:var(--dsh-h-border-strong)}',
+      '.dsh-h-btn:disabled{opacity:.45;cursor:not-allowed}',
+      '.dsh-h-btn[data-variant="primary"]{background:var(--dsh-h-brand);border-color:transparent;',
+      'color:var(--dsh-h-on-brand);font-weight:600}',
+      '.dsh-h-btn[data-variant="primary"]:hover:not(:disabled){background:var(--dsh-h-brand);',
+      'background:color-mix(in srgb,var(--dsh-h-brand) 86%,#000)}',
+      '.dsh-h-btn[data-variant="quiet"]{border-color:transparent;background:transparent;color:var(--dsh-h-secondary);padding:2px 6px}',
+      '.dsh-h-btn[data-variant="quiet"]:hover:not(:disabled){background:var(--dsh-h-hover);color:var(--dsh-h-primary)}',
+      '.dsh-h-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;flex:none;',
+      'border-radius:7px;border:1px solid var(--dsh-h-border);background:var(--dsh-h-panel);color:var(--dsh-h-secondary);',
+      'cursor:pointer;padding:0;transition:background-color .12s ease,border-color .12s ease,color .12s ease}',
+      '.dsh-h-icon-btn:hover:not(:disabled){background:var(--dsh-h-hover);border-color:var(--dsh-h-border-strong);color:var(--dsh-h-primary)}',
+      '.dsh-h-icon-btn:disabled{opacity:.35;cursor:not-allowed}',
+      /* date bar */
+      '.dsh-h-date-row{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;margin-top:12px}',
+      '.dsh-h-datebar{display:inline-flex;align-items:stretch;border:1px solid var(--dsh-h-border);border-radius:9px;',
+      'overflow:hidden;background:var(--dsh-h-panel);max-width:100%}',
+      '.dsh-h-datebar>button{display:flex;align-items:center;justify-content:center;width:30px;flex:none;border:none;',
+      'background:transparent;color:var(--dsh-h-secondary);cursor:pointer;padding:0;',
+      'transition:background-color .12s ease,color .12s ease}',
+      '.dsh-h-datebar>button:hover:not(:disabled){background:var(--dsh-h-hover);color:var(--dsh-h-primary)}',
+      '.dsh-h-datebar>button:disabled{opacity:.3;cursor:not-allowed}',
+      '.dsh-h-date-select{border:none;border-left:1px solid var(--dsh-h-border);border-right:1px solid var(--dsh-h-border);',
+      'background:transparent;color:var(--dsh-h-primary);font-size:12px;padding:5px 8px;min-width:0;flex:1 1 auto;',
+      'max-width:100%;cursor:pointer;text-align:center;font-family:inherit}',
+      /* banners */
+      '.dsh-h-banner{border:1px solid var(--dsh-h-border);border-radius:8px;padding:7px 10px;font-size:12px;',
+      'background:var(--dsh-h-panel);color:var(--dsh-h-primary);overflow-wrap:anywhere;line-height:1.6}',
+      '.dsh-h-banner[data-tone="error"]{border-color:var(--dsh-h-error);',
+      'border-color:color-mix(in srgb,var(--dsh-h-error) 45%,var(--dsh-h-border));color:var(--dsh-h-error);',
+      'background:color-mix(in srgb,var(--dsh-h-error) 7%,transparent)}',
+      '.dsh-h-empty{border:1px solid var(--dsh-h-border);border-radius:9px;padding:9px 11px;background:var(--dsh-h-panel);',
+      'color:var(--dsh-h-secondary);display:flex;flex-direction:column;gap:3px;font-size:12px;line-height:1.6}',
+      /* stat readouts */
+      '.dsh-h-stats{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--dsh-h-border);border-radius:10px;',
+      'overflow:hidden;background:var(--dsh-h-panel);margin-top:14px}',
+      '.dsh-h-stat{padding:9px 12px 10px;min-width:0}',
+      '.dsh-h-stat:nth-child(2n){border-left:1px solid var(--dsh-h-border)}',
+      '.dsh-h-stat:nth-child(n+3){border-top:1px solid var(--dsh-h-border)}',
+      '.dsh-h-stat-label{font-size:11px;color:var(--dsh-h-secondary);line-height:1.4}',
+      '.dsh-h-stat-value{font-size:19px;font-weight:600;letter-spacing:-.01em;line-height:1.25;margin-top:3px;',
+      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.dsh-h-stat-sub{font-size:11px;color:var(--dsh-h-tertiary);margin-top:1px;white-space:nowrap;',
+      'overflow:hidden;text-overflow:ellipsis}',
+      /* sections */
+      '.dsh-h-section{display:flex;flex-direction:column;gap:9px;min-width:0;padding-top:16px;margin-top:16px;',
+      'border-top:1px solid var(--dsh-h-border)}',
+      '.dsh-h-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}',
+      '.dsh-h-section-title{font-size:12.5px;font-weight:650;letter-spacing:.01em;line-height:1.4}',
+      '.dsh-h-section-meta{font-size:11px;color:var(--dsh-h-tertiary);white-space:nowrap}',
+      '.dsh-h-section-right{display:flex;align-items:center;gap:8px;flex:none}',
+      /* bar lists */
+      '.dsh-h-bars{display:flex;flex-direction:column;gap:8px}',
+      '.dsh-h-bar{display:flex;flex-direction:column;gap:4px;min-width:0}',
+      '.dsh-h-bar-line{display:flex;align-items:baseline;gap:8px;min-width:0}',
+      '.dsh-h-bar-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.dsh-h-bar-meta{margin-left:auto;flex:none;color:var(--dsh-h-secondary);font-size:11.5px;white-space:nowrap}',
+      '.dsh-h-track{height:3px;border-radius:999px;background:var(--dsh-h-border);overflow:hidden}',
+      '.dsh-h-fill{height:100%;border-radius:999px;background:var(--dsh-h-brand);',
+      'transition:width .4s cubic-bezier(.2,.7,.3,1)}',
+      '.dsh-h-tag{flex:none;display:inline-flex;align-items:center;padding:0 6px;border-radius:999px;font-size:10.5px;',
+      'line-height:1.75;border:1px solid var(--dsh-h-border);color:var(--dsh-h-tertiary);white-space:nowrap}',
+      '.dsh-h-tag[data-tone="warn"]{color:var(--dsh-h-warn);border-color:var(--dsh-h-border);',
+      'border-color:color-mix(in srgb,var(--dsh-h-warn) 40%,var(--dsh-h-border))}',
+      /* activity segments */
+      '.dsh-h-segs{display:flex;flex-direction:column;gap:9px}',
+      '.dsh-h-seg{display:flex;gap:10px;min-width:0}',
+      '.dsh-h-seg-time{flex:none;width:72px;font-size:11.5px;color:var(--dsh-h-secondary);padding-top:1px}',
+      '.dsh-h-seg-body{min-width:0;flex:1}',
+      '.dsh-h-seg-head{display:flex;gap:8px;align-items:baseline;min-width:0}',
+      '.dsh-h-seg-app{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.dsh-h-seg-dur{margin-left:auto;flex:none;color:var(--dsh-h-secondary);font-size:11.5px;white-space:nowrap}',
+      '.dsh-h-seg-title{color:var(--dsh-h-tertiary);font-size:11.5px;line-height:1.5;overflow-wrap:anywhere;margin-top:1px;',
+      'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
+      /* report */
+      '.dsh-h-summary{font-size:13px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}',
+      '.dsh-h-sug{border:1px solid var(--dsh-h-border);border-radius:9px;padding:9px 11px;background:var(--dsh-h-panel);',
+      'display:flex;flex-direction:column;gap:5px}',
+      '.dsh-h-sug-head{display:flex;gap:8px;align-items:flex-start}',
+      '.dsh-h-sug-index{flex:none;width:18px;height:18px;border-radius:5px;display:inline-flex;align-items:center;',
+      'justify-content:center;font-size:11px;font-weight:700;line-height:1;color:var(--dsh-h-brand);margin-top:1px;',
+      'background:var(--dsh-h-sunken);background:color-mix(in srgb,var(--dsh-h-brand) 14%,transparent);',
+      'border:1px solid var(--dsh-h-border);border-color:color-mix(in srgb,var(--dsh-h-brand) 28%,transparent)}',
+      '.dsh-h-sug-title{font-weight:650;font-size:13px;line-height:1.5;overflow-wrap:anywhere;min-width:0}',
+      '.dsh-h-sug-detail{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}',
+      '.dsh-h-evidence{font-size:11.5px;color:var(--dsh-h-secondary);background:var(--dsh-h-sunken);',
+      'border-left:2px solid var(--dsh-h-border-strong);border-radius:0 6px 6px 0;padding:4px 8px;overflow-wrap:anywhere}',
+      '.dsh-h-experiment{border:1px solid var(--dsh-h-border);border-left:2px solid var(--dsh-h-brand);',
+      'border-radius:0 8px 8px 0;padding:8px 11px;background:var(--dsh-h-panel);',
+      'background:color-mix(in srgb,var(--dsh-h-brand) 7%,transparent);display:flex;flex-direction:column;gap:3px}',
+      '.dsh-h-experiment-label{font-size:11px;font-weight:700;color:var(--dsh-h-brand)}',
+      '.dsh-h-report-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}',
+      /* code */
+      '.dsh-h-code{font-family:var(--dsh-h-mono);font-size:11px;line-height:1.6;white-space:pre-wrap;',
+      'overflow-wrap:anywhere;background:var(--dsh-h-sunken);border:1px solid var(--dsh-h-border);border-radius:8px;',
+      'padding:9px 10px;margin:6px 0 0;max-height:300px;overflow:auto}',
+      /* disclosure */
+      '.dsh-h-details{margin-top:16px;padding-top:14px;border-top:1px solid var(--dsh-h-border);min-width:0}',
+      '.dsh-h-details>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font-size:12.5px;',
+      'font-weight:650;color:var(--dsh-h-primary);border-radius:6px;transition:color .12s ease}',
+      '.dsh-h-details>summary::-webkit-details-marker{display:none}',
+      '.dsh-h-details>summary::before{content:"";width:0;height:0;border-left:5px solid currentColor;',
+      'border-top:4px solid transparent;border-bottom:4px solid transparent;opacity:.5;',
+      'transition:transform .15s ease;flex:none}',
+      '.dsh-h-details[open]>summary::before{transform:rotate(90deg)}',
+      '.dsh-h-details>summary:hover{color:var(--dsh-h-brand)}',
+      '.dsh-h-preview{border:1px solid var(--dsh-h-border);border-radius:10px;padding:9px 11px;background:var(--dsh-h-panel);',
+      'margin-top:2px;min-width:0}',
+      '.dsh-h-preview>summary{font-size:12px;font-weight:600}',
+      '.dsh-h-preview-body{display:flex;flex-direction:column;gap:6px;margin-top:8px}',
+      '.dsh-h-subdetails{margin-top:4px}',
+      '.dsh-h-subdetails>summary{cursor:pointer;list-style:none;font-size:11.5px;color:var(--dsh-h-secondary);',
+      'display:flex;align-items:center;gap:6px;border-radius:5px;transition:color .12s ease}',
+      '.dsh-h-subdetails>summary::-webkit-details-marker{display:none}',
+      '.dsh-h-subdetails>summary::before{content:"";width:0;height:0;border-left:4px solid currentColor;',
+      'border-top:3px solid transparent;border-bottom:3px solid transparent;opacity:.5;flex:none;',
+      'transition:transform .15s ease}',
+      '.dsh-h-subdetails[open]>summary::before{transform:rotate(90deg)}',
+      '.dsh-h-subdetails>summary:hover{color:var(--dsh-h-brand)}',
+      /* settings */
+      '.dsh-h-settings{display:flex;flex-direction:column;gap:0;margin-top:10px}',
+      '.dsh-h-group{display:flex;flex-direction:column;gap:9px;padding:12px 0}',
+      '.dsh-h-group+.dsh-h-group{border-top:1px solid var(--dsh-h-border)}',
+      '.dsh-h-group-title{font-size:11px;font-weight:700;color:var(--dsh-h-tertiary);letter-spacing:.04em}',
+      '.dsh-h-row{display:flex;align-items:flex-start;gap:12px;justify-content:space-between;min-width:0}',
+      '.dsh-h-row-text{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px}',
+      '.dsh-h-row-title{font-size:12.5px;font-weight:600;line-height:1.5}',
+      '.dsh-h-row-desc{font-size:11.5px;color:var(--dsh-h-secondary);line-height:1.55;overflow-wrap:anywhere}',
+      '.dsh-h-switch-row{display:flex;align-items:flex-start;gap:12px;justify-content:space-between;cursor:pointer;min-width:0}',
+      '.dsh-h-check{flex:none;margin:2px 0 0;width:14px;height:14px;accent-color:var(--dsh-h-brand);cursor:pointer}',
+      '.dsh-h-check:disabled{cursor:not-allowed;opacity:.5}',
+      '.dsh-h-field{display:flex;flex-direction:column;gap:5px;min-width:0}',
+      '.dsh-h-field-label{font-size:12px;font-weight:600;line-height:1.5}',
+      '.dsh-h-field-hint{font-size:11px;color:var(--dsh-h-tertiary);line-height:1.6;overflow-wrap:anywhere}',
+      '.dsh-h-input,.dsh-h-select,.dsh-h-textarea{width:100%;font-size:12px;line-height:1.6;color:var(--dsh-h-primary);',
+      'background:var(--dsh-h-panel);border:1px solid var(--dsh-h-border-strong);border-radius:7px;padding:5px 8px;',
+      'font-family:inherit;transition:border-color .12s ease,background-color .12s ease}',
+      '.dsh-h-textarea{resize:vertical;min-height:62px}',
+      '.dsh-h-mono-input{font-family:var(--dsh-h-mono);font-size:11px;line-height:1.55}',
+      '.dsh-h-input:hover,.dsh-h-select:hover,.dsh-h-textarea:hover{border-color:var(--dsh-h-brand)}',
+      '.dsh-h-input:focus,.dsh-h-select:focus,.dsh-h-textarea:focus{outline:none;border-color:var(--dsh-h-brand);',
+      'box-shadow:0 0 0 3px color-mix(in srgb,var(--dsh-h-brand) 18%,transparent)}',
+      '.dsh-h-input:disabled,.dsh-h-select:disabled,.dsh-h-textarea:disabled{opacity:.55;cursor:not-allowed}',
+      '.dsh-h-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.dsh-h-actions--tight{padding-top:2px}',
+      '.dsh-h-diag{font-size:11.5px;color:var(--dsh-h-warn);line-height:1.6;overflow-wrap:anywhere}',
+      '.dsh-h-foot{font-size:11px;color:var(--dsh-h-tertiary);line-height:1.7;overflow-wrap:anywhere}',
+      '.dsh-h-foot-path{overflow-wrap:anywhere}',
+      '@media (prefers-reduced-motion:reduce){.dsh-habit-root *{transition-duration:.01ms!important;animation-duration:.01ms!important}}',
+    ].join('\n')
 
     function HabitIcon(props) {
       const size = (props && props.size) || 16
@@ -38,6 +247,14 @@ window.__ModuleLoader__.load({
       return h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true, style: { display: 'block' } },
         h('path', { d: 'M20 11a8 8 0 1 0-2.3 6.3', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', fill: 'none' }),
         h('path', { d: 'M20 4v7h-7', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' }),
+      )
+    }
+
+    function ChevronIcon(props) {
+      const dir = props && props.dir === 'left' ? 'left' : 'right'
+      const path = dir === 'left' ? 'M14.5 6 8.5 12l6 6' : 'M9.5 6l6 6-6 6'
+      return h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true, style: { display: 'block' } },
+        h('path', { d: path, stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
       )
     }
 
@@ -135,65 +352,147 @@ window.__ModuleLoader__.load({
       return bits.join(' · ')
     }
 
-    const S = {
-      root: { height: '100%', overflowY: 'auto', overflowX: 'hidden', padding: '12px 14px 28px', boxSizing: 'border-box', fontSize: 12.5, lineHeight: 1.55, color: C.primary, display: 'flex', flexDirection: 'column', gap: 14 },
-      row: { display: 'flex', alignItems: 'center', gap: 8 },
-      between: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-      title: { margin: 0, fontSize: 15, fontWeight: 650, letterSpacing: 0.2 },
-      secTitle: { fontSize: 11.5, fontWeight: 650, color: C.secondary, letterSpacing: 0.6, textTransform: 'uppercase' },
-      muted: { color: C.secondary },
-      faint: { color: C.tertiary, fontSize: 11.5 },
-      card: { background: C.layer1, border: '1px solid ' + C.border, borderRadius: C.radius, padding: '10px 11px' },
-      btn: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5, padding: '4px 10px', fontSize: 12, lineHeight: 1.6, borderRadius: 7, border: '1px solid ' + C.borderStrong, background: 'transparent', color: C.primary, cursor: 'pointer', whiteSpace: 'nowrap' },
-      btnPrimary: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5, padding: '4px 11px', fontSize: 12, lineHeight: 1.6, borderRadius: 7, border: '1px solid transparent', background: C.brand, color: C.onBrand, cursor: 'pointer', whiteSpace: 'nowrap', fontWeight: 600 },
-      btnDisabled: { opacity: 0.45, cursor: 'not-allowed' },
-      iconBtn: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 24, height: 24, borderRadius: 6, border: '1px solid ' + C.border, background: 'transparent', color: C.primary, cursor: 'pointer', padding: 0, flexShrink: 0 },
-      select: { flex: 1, minWidth: 0, padding: '3px 8px', fontSize: 12, lineHeight: 1.6, borderRadius: 7, border: '1px solid ' + C.borderStrong, background: 'transparent', color: C.primary, colorScheme: 'inherit' },
-      input: { padding: '3px 8px', fontSize: 12, lineHeight: 1.6, borderRadius: 7, border: '1px solid ' + C.borderStrong, background: 'transparent', color: C.primary, colorScheme: 'inherit', fontFamily: 'inherit' },
-      textarea: { width: '100%', boxSizing: 'border-box', padding: '6px 8px', fontSize: 12, lineHeight: 1.5, borderRadius: 7, border: '1px solid ' + C.borderStrong, background: 'transparent', color: C.primary, resize: 'vertical', fontFamily: 'inherit' },
-      checkRow: { display: 'flex', alignItems: 'flex-start', gap: 7, cursor: 'pointer', fontSize: 12 },
-      checkbox: { marginTop: 3, accentColor: C.brand, flexShrink: 0 },
-      linkBtn: { border: 'none', background: 'transparent', color: C.brand, cursor: 'pointer', fontSize: 12, padding: '2px 0' },
-      bannerError: { border: '1px solid ' + C.error, color: C.error, borderRadius: C.radius, padding: '6px 9px', fontSize: 12, wordBreak: 'break-word' },
-      bannerOk: { border: '1px solid ' + C.border, background: C.layer1, color: C.primary, borderRadius: C.radius, padding: '6px 9px', fontSize: 12, wordBreak: 'break-word' },
-    }
+    /* ---------------- presentational helpers ---------------- */
 
     function Button(props) {
-      const primary = props.variant === 'primary'
-      const style = Object.assign({}, primary ? S.btnPrimary : S.btn, props.disabled ? S.btnDisabled : null, props.style || null)
-      return h('button', { type: 'button', style, onClick: props.onClick, disabled: Boolean(props.disabled), title: props.title }, props.children)
+      const variant = props.variant || 'default'
+      return h('button', {
+        type: 'button',
+        className: 'dsh-h-btn',
+        'data-variant': variant,
+        onClick: props.onClick,
+        disabled: Boolean(props.disabled),
+        title: props.title || undefined,
+        'aria-label': props.ariaLabel || undefined,
+        style: props.style || undefined,
+      }, props.children)
     }
 
     function Section(props) {
-      return h('section', { style: { display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0 } },
-        h('div', { style: S.between },
-          h('span', { style: S.secTitle }, props.title),
-          props.right ? h('div', { style: S.row }, props.right) : null,
+      return h('section', { className: 'dsh-h-section' },
+        h('div', { className: 'dsh-h-section-head' },
+          h('h3', { className: 'dsh-h-section-title' }, props.title),
+          h('div', { className: 'dsh-h-section-right' },
+            props.meta ? h('span', { className: 'dsh-h-section-meta' }, props.meta) : null,
+            props.right || null,
+          ),
         ),
         props.children,
       )
     }
 
-    function StatCard(props) {
-      return h('div', { style: Object.assign({}, S.card, { padding: '8px 10px', minWidth: 0 }) },
-        h('div', { style: { fontSize: 11.5, color: C.secondary } }, props.label),
-        h('div', { style: { fontSize: 15, fontWeight: 650, marginTop: 1, lineHeight: 1.35, whiteSpace: 'nowrap' } }, props.value),
-        props.sub ? h('div', { style: { fontSize: 11, color: C.tertiary, marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: props.sub }, props.sub) : null,
+    function SwitchRow(props) {
+      return h('label', { className: 'dsh-h-switch-row' },
+        h('span', { className: 'dsh-h-row-text' },
+          h('span', { className: 'dsh-h-row-title' }, props.title),
+          props.desc ? h('span', { className: 'dsh-h-row-desc' }, props.desc) : null,
+        ),
+        h('input', {
+          type: 'checkbox',
+          className: 'dsh-h-check',
+          checked: Boolean(props.checked),
+          disabled: Boolean(props.disabled),
+          onChange: (e) => props.onChange(e.target.checked),
+        }),
       )
     }
 
+    /* Label + one control, bound with a generated id so screen readers and
+     * click targets both work. `extra` holds secondary content (e.g. the
+     * "restore defaults" button) that must not live inside the <label>. */
+    function Field(props) {
+      const id = React.useId()
+      return h('div', { className: 'dsh-h-field' },
+        h('label', { className: 'dsh-h-field-label', htmlFor: id }, props.label),
+        React.cloneElement(props.control, { id: id }),
+        props.extra || null,
+        props.hint ? h('span', { className: 'dsh-h-field-hint' }, props.hint) : null,
+      )
+    }
+
+    /* ---------------- header & date bar ---------------- */
+
+    function Header(props) {
+      const status = props.status
+      return h('header', { className: 'dsh-h-header' },
+        h('div', { className: 'dsh-h-brand' },
+          h('span', { className: 'dsh-h-mark' }, h(HabitIcon, { size: 17 })),
+          h('h2', { className: 'dsh-h-title' }, '电脑习惯'),
+        ),
+        h('div', { className: 'dsh-h-head-actions' },
+          h('span', { className: 'dsh-h-pill', 'data-tone': status.tone },
+            h('span', { className: 'dsh-h-dot' }),
+            status.text,
+          ),
+          h('button', {
+            type: 'button',
+            className: 'dsh-h-icon-btn',
+            title: '刷新',
+            'aria-label': '刷新数据',
+            onClick: props.onRefresh,
+          }, h(RefreshIcon)),
+        ),
+      )
+    }
+
+    function DateBar(props) {
+      const data = props.data
+      const canGoNext = data.date < data.today
+      return h('div', { className: 'dsh-h-date-row' },
+        h('div', { className: 'dsh-h-datebar', role: 'group', 'aria-label': '日期切换' },
+          h('button', {
+            type: 'button', title: '前一天', 'aria-label': '前一天', onClick: props.onPrev,
+          }, h(ChevronIcon, { dir: 'left' })),
+          h('select', {
+            className: 'dsh-h-date-select',
+            value: data.date,
+            'aria-label': '选择日期',
+            onChange: (e) => props.onPick(e.target.value),
+          }, props.dates.map((d) => h('option', { key: d, value: d }, d === data.today ? '今天 · ' + d.slice(5) : d))),
+          h('button', {
+            type: 'button', title: '后一天', 'aria-label': '后一天', disabled: !canGoNext, onClick: props.onNext,
+          }, h(ChevronIcon, { dir: 'right' })),
+        ),
+        data.date !== data.today
+          ? h('button', { type: 'button', className: 'dsh-h-btn', 'data-variant': 'quiet', onClick: props.onToday }, '回到今天')
+          : null,
+      )
+    }
+
+    /* ---------------- statistics ---------------- */
+
+    function StatGrid(props) {
+      const agg = props.agg || {}
+      const focus = agg.focusBlocks && agg.focusBlocks[0]
+      const tiles = [
+        { label: '活跃时长', value: fmtDur(agg.activeMs), sub: null },
+        { label: '应用切换', value: (agg.switches || 0) + ' 次', sub: agg.averageBlockMs ? '平均连续 ' + fmtDur(agg.averageBlockMs) : null },
+        { label: '空闲 / 离开', value: fmtDur(agg.idleMs), sub: null },
+        { label: '最长专注', value: focus ? fmtDur(focus.activeMs) : '—', sub: focus ? focus.app + ' ' + focus.period : null },
+      ]
+      return h('div', { className: 'dsh-h-stats' },
+        tiles.map((t, i) => h('div', { className: 'dsh-h-stat', key: 'stat-' + i },
+          h('div', { className: 'dsh-h-stat-label' }, t.label),
+          h('div', { className: 'dsh-h-stat-value' }, t.value),
+          t.sub ? h('div', { className: 'dsh-h-stat-sub', title: t.sub }, t.sub) : null,
+        )),
+      )
+    }
+
+    /* ---------------- bar lists ---------------- */
+
     function AppRows(props) {
       const apps = (props.apps || []).slice(0, 8)
-      if (apps.length === 0) return h('div', { style: S.faint }, '还没有应用记录。')
-      return h('div', { style: { display: 'flex', flexDirection: 'column', gap: 7 } }, apps.map((a) => {
+      if (apps.length === 0) return h('div', { className: 'dsh-h-faint' }, '还没有应用记录。')
+      return h('div', { className: 'dsh-h-bars' }, apps.map((a) => {
         const pct = Math.max(0, Math.min(100, Math.round((a.share || 0) * 100)))
-        return h('div', { key: 'app-' + a.app, style: { display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 } },
-          h('div', { style: S.between },
-            h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }, title: a.app }, a.app),
-            h('span', { style: { color: C.secondary, flexShrink: 0, marginLeft: 8, fontVariantNumeric: 'tabular-nums' } }, fmtDur(a.activeMs) + ' · ' + pct + '%'),
+        return h('div', { key: 'app-' + a.app, className: 'dsh-h-bar' },
+          h('div', { className: 'dsh-h-bar-line' },
+            h('span', { className: 'dsh-h-bar-name', title: a.app }, a.app),
+            h('span', { className: 'dsh-h-bar-meta' }, fmtDur(a.activeMs) + ' · ' + pct + '%'),
           ),
-          h('div', { style: { height: 4, borderRadius: 999, background: C.border, overflow: 'hidden' } },
-            h('div', { style: { width: Math.max(2, pct) + '%', height: '100%', background: C.brand, borderRadius: 999, opacity: 0.85 } }),
+          h('div', { className: 'dsh-h-track' },
+            h('div', { className: 'dsh-h-fill', style: { width: Math.max(2, pct) + '%', opacity: 0.9 } }),
           ),
         )
       }))
@@ -201,20 +500,21 @@ window.__ModuleLoader__.load({
 
     function CategoryRows(props) {
       const list = (props.categories || []).slice(0, 8)
-      if (list.length === 0) return h('div', { style: S.faint }, '还没有分类统计。')
-      return h('div', { style: { display: 'flex', flexDirection: 'column', gap: 7 } }, list.map((cat) => {
+      if (list.length === 0) return h('div', { className: 'dsh-h-faint' }, '还没有分类统计。')
+      return h('div', { className: 'dsh-h-bars' }, list.map((cat) => {
         const pct = Math.max(0, Math.min(100, Math.round((cat.share || 0) * 100)))
-        return h('div', { key: 'cat-' + cat.name, style: { display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 } },
-          h('div', { style: S.between },
-            h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }, title: cat.name },
-              cat.name,
-              cat.private ? h('span', { style: { marginLeft: 6, fontSize: 10.5, color: C.warn, border: '1px solid ' + C.border, borderRadius: 999, padding: '0 5px' } }, '私有 · 不进 AI') : null,
-              cat.uncategorized ? h('span', { style: { marginLeft: 6, fontSize: 10.5, color: C.tertiary } }, '可在设置里加规则') : null,
-            ),
-            h('span', { style: { color: C.secondary, flexShrink: 0, marginLeft: 8, fontVariantNumeric: 'tabular-nums' } }, fmtDur(cat.activeMs) + ' · ' + pct + '%'),
+        return h('div', { key: 'cat-' + cat.name, className: 'dsh-h-bar' },
+          h('div', { className: 'dsh-h-bar-line' },
+            h('span', { className: 'dsh-h-bar-name', title: cat.name }, cat.name),
+            cat.private ? h('span', { className: 'dsh-h-tag', 'data-tone': 'warn' }, '私有 · 不进 AI') : null,
+            cat.uncategorized ? h('span', { className: 'dsh-h-tag' }, '可在设置里加规则') : null,
+            h('span', { className: 'dsh-h-bar-meta' }, fmtDur(cat.activeMs) + ' · ' + pct + '%'),
           ),
-          h('div', { style: { height: 4, borderRadius: 999, background: C.border, overflow: 'hidden' } },
-            h('div', { style: { width: Math.max(2, pct) + '%', height: '100%', background: cat.private ? C.warn : C.brand, borderRadius: 999, opacity: 0.8 } }),
+          h('div', { className: 'dsh-h-track' },
+            h('div', {
+              className: 'dsh-h-fill',
+              style: { width: Math.max(2, pct) + '%', opacity: 0.85, background: cat.private ? C.warn : C.brand },
+            }),
           ),
         )
       }))
@@ -222,18 +522,20 @@ window.__ModuleLoader__.load({
 
     function TimelineRows(props) {
       const segs = (props.segments || []).slice().sort((a, b) => a.start - b.start)
-      if (segs.length === 0) return h('div', { style: S.faint }, '这一天还没有主要活动片段。')
-      return h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8 } }, segs.map((s, i) => h('div', { key: 'seg-' + s.start + '-' + i, style: { display: 'flex', gap: 8, minWidth: 0 } },
-        h('div', { style: { width: 86, flexShrink: 0, color: C.secondary, fontVariantNumeric: 'tabular-nums', fontSize: 11.5, paddingTop: 1 } }, s.period),
-        h('div', { style: { minWidth: 0, flex: 1 } },
-          h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8 } },
-            h('span', { style: { fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, s.app),
-            h('span', { style: { color: C.secondary, flexShrink: 0, fontVariantNumeric: 'tabular-nums' } }, fmtDur(s.activeMs)),
+      if (segs.length === 0) return h('div', { className: 'dsh-h-faint' }, '这一天还没有主要活动片段。')
+      return h('div', { className: 'dsh-h-segs' }, segs.map((s, i) => h('div', { key: 'seg-' + s.start + '-' + i, className: 'dsh-h-seg' },
+        h('div', { className: 'dsh-h-seg-time' }, s.period),
+        h('div', { className: 'dsh-h-seg-body' },
+          h('div', { className: 'dsh-h-seg-head' },
+            h('span', { className: 'dsh-h-seg-app', title: s.app }, s.app),
+            h('span', { className: 'dsh-h-seg-dur' }, fmtDur(s.activeMs)),
           ),
-          s.title ? h('div', { style: { color: C.tertiary, fontSize: 11.5, wordBreak: 'break-word', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }, title: s.title }, s.title) : null,
+          s.title ? h('div', { className: 'dsh-h-seg-title', title: s.title }, s.title) : null,
         ),
       )))
     }
+
+    /* ---------------- AI report ---------------- */
 
     function ReportBlock(props) {
       const data = props.data
@@ -242,46 +544,277 @@ window.__ModuleLoader__.load({
       const suggestions = Array.isArray(rep.suggestions) ? rep.suggestions : []
       const focus = Array.isArray(rep.focusBlocks) ? rep.focusBlocks : []
       const distractions = Array.isArray(rep.distractions) ? rep.distractions : []
-      const detailsOpen = props.detailsOpen
-      return h('div', { style: { display: 'flex', flexDirection: 'column', gap: 10 } },
-        h('div', { style: { fontSize: 12.5, lineHeight: 1.65, whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, rep.summary || ''),
-        suggestions.map((s, i) => h('div', { key: 'sug-' + i, style: Object.assign({}, S.card, { display: 'flex', flexDirection: 'column', gap: 4 }) },
-          h('div', { style: { display: 'flex', gap: 7, alignItems: 'flex-start' } },
-            h('span', { style: { flexShrink: 0, width: 18, height: 18, borderRadius: 999, background: C.brand, color: C.onBrand, fontSize: 11, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginTop: 1 } }, String(i + 1)),
-            h('span', { style: { fontWeight: 650, fontSize: 13, lineHeight: 1.45, wordBreak: 'break-word' } }, s.title || ''),
+      return h('div', { className: 'dsh-h-wrap', style: { display: 'flex', flexDirection: 'column', gap: 10 } },
+        h('div', { className: 'dsh-h-summary' }, rep.summary || ''),
+        suggestions.map((s, i) => h('div', { key: 'sug-' + i, className: 'dsh-h-sug' },
+          h('div', { className: 'dsh-h-sug-head' },
+            h('span', { className: 'dsh-h-sug-index' }, String(i + 1)),
+            h('span', { className: 'dsh-h-sug-title' }, s.title || ''),
           ),
-          h('div', { style: { whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, s.detail || ''),
-          s.evidence ? h('div', { style: { fontSize: 11.5, color: C.secondary, background: C.layer2, borderRadius: 6, padding: '4px 7px', wordBreak: 'break-word' } }, '证据：' + s.evidence) : null,
+          h('div', { className: 'dsh-h-sug-detail' }, s.detail || ''),
+          s.evidence ? h('div', { className: 'dsh-h-evidence' }, '证据：' + s.evidence) : null,
         )),
-        rep.tomorrowExperiment ? h('div', { style: { borderLeft: '3px solid ' + C.brand, background: C.layer1, borderRadius: '0 6px 6px 0', padding: '7px 10px' } },
-          h('div', { style: { fontSize: 11.5, fontWeight: 650, color: C.secondary, marginBottom: 2 } }, '明天试一件事'),
-          h('div', { style: { whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, rep.tomorrowExperiment),
+        rep.tomorrowExperiment ? h('div', { className: 'dsh-h-experiment' },
+          h('div', { className: 'dsh-h-experiment-label' }, '明天试一件事'),
+          h('div', { className: 'dsh-h-wrap' }, rep.tomorrowExperiment),
         ) : null,
-        (focus.length > 0 || distractions.length > 0 || data.report.markdown) ? h('details', { open: Boolean(detailsOpen), onToggle: props.onToggleDetails, style: { fontSize: 12 } },
-          h('summary', { style: { cursor: 'pointer', color: C.secondary, fontSize: 12 } }, '专注时段、干扰与完整日报'),
+        (focus.length > 0 || distractions.length > 0 || data.report.markdown) ? h('details', {
+          className: 'dsh-h-subdetails',
+          open: Boolean(props.detailsOpen),
+          onToggle: props.onToggleDetails,
+        },
+          h('summary', null, '专注时段、干扰与完整日报'),
           h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 } },
             focus.length > 0 ? h('div', null,
-              h('div', { style: { fontSize: 11.5, fontWeight: 650, color: C.secondary, marginBottom: 3 } }, '专注时段'),
-              focus.map((b, i) => h('div', { key: 'fb-' + i, style: { marginBottom: 3, wordBreak: 'break-word' } },
-                h('span', { style: { fontVariantNumeric: 'tabular-nums' } }, b.period || '—'), ' · ', b.app || '—', b.minutes ? '（' + b.minutes + ' 分钟）' : '', b.note ? ' — ' + b.note : '')),
+              h('div', { className: 'dsh-h-row-title', style: { fontSize: 11.5, color: C.secondary, marginBottom: 3 } }, '专注时段'),
+              focus.map((b, i) => h('div', { key: 'fb-' + i, className: 'dsh-h-wrap', style: { marginBottom: 3 } },
+                h('span', null, b.period || '—'), ' · ', b.app || '—', b.minutes ? '（' + b.minutes + ' 分钟）' : '', b.note ? ' — ' + b.note : '')),
             ) : null,
             distractions.length > 0 ? h('div', null,
-              h('div', { style: { fontSize: 11.5, fontWeight: 650, color: C.secondary, marginBottom: 3 } }, '干扰与碎片'),
-              distractions.map((d, i) => h('div', { key: 'ds-' + i, style: { marginBottom: 4, wordBreak: 'break-word' } },
+              h('div', { className: 'dsh-h-row-title', style: { fontSize: 11.5, color: C.secondary, marginBottom: 3 } }, '干扰与碎片'),
+              distractions.map((d, i) => h('div', { key: 'ds-' + i, className: 'dsh-h-wrap', style: { marginBottom: 4 } },
                 h('span', { style: { fontWeight: 600 } }, d.title || '—'), '：', d.evidence || '', d.impact ? ' → ' + d.impact : '')),
             ) : null,
-            data.report.markdown ? h('details', { style: { marginTop: 2 } },
-              h('summary', { style: { cursor: 'pointer', color: C.secondary, fontSize: 12 } }, 'Markdown 原文'),
-              h('pre', { style: { whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontFamily: 'var(--dsw-font-markdown-code-font-family, ui-monospace, monospace)', fontSize: 11.5, lineHeight: 1.55, background: C.layer2, borderRadius: 6, padding: '8px 9px', margin: '6px 0 0', maxHeight: 320, overflowY: 'auto' } }, data.report.markdown),
+            data.report.markdown ? h('details', { className: 'dsh-h-subdetails' },
+              h('summary', null, 'Markdown 原文'),
+              h('pre', { className: 'dsh-h-code' }, data.report.markdown),
             ) : null,
           ),
         ) : null,
-        h('div', { style: Object.assign({}, S.between, { flexWrap: 'wrap' }) },
-          h('span', { style: S.faint }, [meta.generatedAt ? '生成于 ' + fmtClock(meta.generatedAt) : '', meta.model ? '模型 ' + meta.model : ''].filter(Boolean).join(' · ')),
-          data.report.markdown ? h(Button, { onClick: props.onCopy, style: { padding: '2px 8px', fontSize: 11.5 } }, props.copied ? '已复制' : '复制 Markdown') : null,
+        h('div', { className: 'dsh-h-report-foot' },
+          h('span', { className: 'dsh-h-faint' }, [meta.generatedAt ? '生成于 ' + fmtClock(meta.generatedAt) : '', meta.model ? '模型 ' + meta.model : ''].filter(Boolean).join(' · ')),
+          data.report.markdown ? h(Button, { onClick: props.onCopy, variant: 'quiet' }, props.copied ? '已复制' : '复制 Markdown') : null,
         ),
       )
     }
+
+    /* ---------------- "what will be sent to the AI" preview ---------------- */
+
+    function PreviewPanel(props) {
+      const preview = props.preview
+      return h('details', {
+        className: 'dsh-h-preview',
+        onToggle: (e) => {
+          if (e.currentTarget && e.currentTarget.open && !preview && !props.previewLoading) props.onOpen()
+        },
+      },
+        h('summary', null, '查看将发送给 AI 的数据'),
+        h('div', { className: 'dsh-h-preview-body' },
+          props.previewLoading ? h('div', { className: 'dsh-h-faint' }, '读取中…') : null,
+          props.previewError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, '预览失败：' + props.previewError) : null,
+          preview ? h('div', null,
+            h('div', { className: 'dsh-h-faint' }, '日期 ' + preview.date + ' · 完整提示词共 ' + preview.chars + ' 字符（与「立即分析」使用同一个构建函数，预览不会调用模型）'),
+            h('div', { className: 'dsh-h-actions dsh-h-actions--tight', style: { marginTop: 6 } },
+              h(Button, { onClick: props.onReload, variant: 'quiet' }, '重新读取预览'),
+            ),
+            h('pre', { className: 'dsh-h-code' }, JSON.stringify(preview.payload, null, 2)),
+            h('details', { className: 'dsh-h-subdetails' },
+              h('summary', null, '完整提示词'),
+              h('pre', { className: 'dsh-h-code' }, preview.prompt || ''),
+            ),
+          ) : (!props.previewLoading && !props.previewError
+            ? h('div', { className: 'dsh-h-actions dsh-h-actions--tight' },
+                h(Button, { onClick: props.onOpen, variant: 'quiet' }, '读取预览'),
+                h('span', { className: 'dsh-h-faint' }, '内容按当前隐私设置实时生成，不会调用模型。'),
+              )
+            : null),
+        ),
+      )
+    }
+
+    function ReportSection(props) {
+      const { reportData, analyzing, hasEnough, liveError } = props
+      return h(Section, {
+        title: 'AI 日报与建议',
+        right: h(Button, {
+          variant: 'primary',
+          onClick: props.onAnalyze,
+          disabled: analyzing || !hasEnough,
+          title: hasEnough ? '' : '这一天的活跃记录不足 1 分钟，无法分析',
+        }, analyzing ? '分析中…' : reportData ? '重新分析' : '立即分析'),
+      },
+        analyzing ? h('div', { className: 'dsh-h-faint' }, '模型正在阅读这一天的统计上下文（按你的隐私设置生成），通常需要几十秒…') : null,
+        (!analyzing && !reportData) ? (
+          liveError
+            ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+                h('div', null, '自动/上次分析失败：' + liveError),
+                hasEnough ? h('div', null, h(Button, { onClick: props.onAnalyze }, '重试分析')) : null,
+              )
+            : h('div', { className: 'dsh-h-empty' },
+                h('div', null, hasEnough ? (props.data.date === props.data.today ? '今天还没有日报。' : '这一天还没有日报。') : '这一天还没有可分析的活跃记录。'),
+                h('div', { className: 'dsh-h-faint' }, props.settings.autoAnalyze
+                  ? '每天 ' + props.settings.analysisTime + ' 自动生成；现在也可以点右上角“立即分析”。'
+                  : '自动分析已关闭；需要时点右上角“立即分析”。'),
+              )
+        ) : null,
+        (reportData && liveError) ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, '重新分析失败，下面是上一次的日报：' + liveError) : null,
+        reportData ? h(ReportBlock, {
+          data: props.data,
+          detailsOpen: props.detailsOpen,
+          onToggleDetails: props.onToggleDetails,
+          onCopy: props.onCopy,
+          copied: props.copied,
+        }) : null,
+        h(PreviewPanel, {
+          preview: props.preview,
+          previewLoading: props.previewLoading,
+          previewError: props.previewError,
+          onOpen: props.onOpenPreview,
+          onReload: props.onReloadPreview,
+        }),
+      )
+    }
+
+    /* ---------------- settings ---------------- */
+
+    function SettingsSection(props) {
+      const draft = props.draft
+      const data = props.data
+      const diag = props.diag || {}
+      const applyDraft = props.applyDraft
+      return h('details', { className: 'dsh-h-details' },
+        h('summary', null, '采集与隐私设置'),
+        draft ? h('div', { className: 'dsh-h-settings' },
+          h('div', { className: 'dsh-h-group' },
+            h('div', { className: 'dsh-h-group-title' }, '采集与通知'),
+            h(SwitchRow, {
+              title: '开启采集',
+              desc: '关闭会停止后台采集器并移除开机自启；已记录的原始数据保留。',
+              checked: draft.enabled,
+              onChange: (v) => applyDraft({ enabled: v }),
+            }),
+            h(SwitchRow, {
+              title: '开机自启采集器',
+              desc: 'Windows 登录后自动在后台采集（当前用户级，不请求管理员权限）。',
+              checked: draft.autoStart,
+              disabled: !draft.enabled,
+              onChange: (v) => applyDraft({ autoStart: v }),
+            }),
+            h(SwitchRow, {
+              title: '每天自动生成日报',
+              desc: 'DSH 当时没开，会在下次启动补跑前一天。',
+              checked: draft.autoAnalyze,
+              onChange: (v) => applyDraft({ autoAnalyze: v }),
+            }),
+            h(Field, {
+              label: '自动分析时间',
+              control: h('input', {
+                type: 'time',
+                className: 'dsh-h-input',
+                style: { width: 96 },
+                value: draft.analysisTime,
+                disabled: !draft.autoAnalyze,
+                'aria-label': '自动分析时间',
+                onChange: (e) => applyDraft({ analysisTime: e.target.value || '22:00' }),
+              }),
+            }),
+          ),
+
+          h('div', { className: 'dsh-h-group' },
+            h('div', { className: 'dsh-h-group-title' }, 'AI 与隐私'),
+            h(SwitchRow, {
+              title: '本地日报也做脱敏',
+              desc: '日报 Markdown 也去掉 URL 参数、邮箱和长 Token。',
+              checked: draft.redactLocalReports,
+              onChange: (v) => applyDraft({ redactLocalReports: v }),
+            }),
+            h(Field, {
+              label: '发给 AI 的标题档位',
+              control: h('select', {
+                className: 'dsh-h-select',
+                value: draft.aiTitleMode,
+                'aria-label': '发给 AI 的标题档位',
+                onChange: (e) => applyDraft({ aiTitleMode: e.target.value }),
+              },
+                h('option', { value: 'redacted' }, '脱敏标题（默认：去 URL 参数、邮箱、长 Token）'),
+                h('option', { value: 'none' }, '仅统计：不发送任何窗口标题'),
+              ),
+            }),
+            h(SwitchRow, {
+              title: '未分类的活动也不进 AI',
+              desc: '勾选后，未命中任何分类规则的样本在送入 AI 前被剔除；本地面板仍可见。',
+              checked: draft.aiExcludeUncategorized,
+              onChange: (v) => applyDraft({ aiExcludeUncategorized: v }),
+            }),
+          ),
+
+          h('div', { className: 'dsh-h-group' },
+            h('div', { className: 'dsh-h-group-title' }, '规则'),
+            h(Field, {
+              label: '分类规则（JSON 数组；name 用 > 分层，regex 忽略大小写匹配应用名或标题，priority 可省略，private: true 不进 AI）',
+              control: h('textarea', {
+                rows: 10,
+                className: 'dsh-h-textarea dsh-h-mono-input',
+                value: draft.categoriesText,
+                spellCheck: false,
+                onChange: (e) => applyDraft({ categoriesText: e.target.value }),
+              }),
+              extra: h('div', { className: 'dsh-h-actions dsh-h-actions--tight' },
+                h(Button, {
+                  variant: 'quiet',
+                  onClick: () => applyDraft({ categoriesText: JSON.stringify(Array.isArray(data.defaultCategories) ? data.defaultCategories : [], null, 2) }),
+                }, '恢复内置默认分类'),
+                h('span', { className: 'dsh-h-faint' }, '保存时校验正则；无效规则会被拒绝'),
+              ),
+            }),
+            h(Field, {
+              label: '排除的应用（每行一个进程名，忽略大小写与 .exe；命中不写入）',
+              control: h('textarea', {
+                rows: 4,
+                className: 'dsh-h-textarea',
+                value: draft.excludeAppsText,
+                spellCheck: false,
+                onChange: (e) => applyDraft({ excludeAppsText: e.target.value }),
+              }),
+            }),
+            h(Field, {
+              label: '排除的窗口标题关键词（每行一个，子串匹配；命中不写入）',
+              control: h('textarea', {
+                rows: 3,
+                className: 'dsh-h-textarea',
+                value: draft.excludeTitleKeywordsText,
+                spellCheck: false,
+                onChange: (e) => applyDraft({ excludeTitleKeywordsText: e.target.value }),
+              }),
+            }),
+            h(Field, {
+              label: '隐私规则（JSON 数组）：{ pattern, field: "app" | "title", action: "drop" | "redact", replacement? }',
+              control: h('textarea', {
+                rows: 4,
+                className: 'dsh-h-textarea dsh-h-mono-input',
+                value: draft.privacyRulesText,
+                spellCheck: false,
+                onChange: (e) => applyDraft({ privacyRulesText: e.target.value }),
+              }),
+              hint: 'drop = 整条不记录；redact = 把命中的字段替换为 replacement（默认「已隐藏」）并保留应用/时长。示例：[{"pattern":"银行|网银","field":"title","action":"redact","replacement":"[已隐藏]"}]。新规则对采集即时生效，也会在读聚合时重新过滤旧原始数据；磁盘上的旧 JSONL 文件要等保留期轮转或手动清理才会消失。',
+            }),
+          ),
+
+          (diag.initError || diag.tickError || diag.syncError)
+            ? h('div', { className: 'dsh-h-diag' }, [diag.initError ? '初始化：' + diag.initError : '', diag.tickError ? '调度：' + diag.tickError : '', diag.syncError ? '采集器：' + diag.syncError : ''].filter(Boolean).join('；'))
+            : null,
+          (diag.routeOk === false && diag.routeReason && diag.routeReason !== 'not-run')
+            ? h('div', { className: 'dsh-h-diag' }, '面板接口状态：' + diag.routeReason)
+            : null,
+
+          h('div', { className: 'dsh-h-actions', style: { paddingTop: 12 } },
+            h(Button, { variant: 'primary', onClick: props.onSave, disabled: props.saving || !props.settingsDirty }, props.saving ? '保存中…' : '保存设置'),
+            h(Button, {
+              onClick: () => { props.onRevert(props.settings); props.onClearMessages() },
+              disabled: props.saving || !props.settingsDirty,
+            }, '撤销修改'),
+            props.settingsDirty ? h('span', { className: 'dsh-h-faint' }, '有未保存的修改') : null,
+          ),
+
+          h('div', { className: 'dsh-h-foot', style: { paddingTop: 12 } },
+            '所有原始记录只保存在这台电脑。不截屏、不记录按键、不读取剪贴板；生成日报时按上方「发给 AI 的标题档位」把聚合统计（以及脱敏标题或仅统计）交给 DSH 的模型服务；私有分类与勾选排除的未分类活动在送入 AI 前整体剔除。',
+            data.dataDir ? h('div', { className: 'dsh-h-foot-path', style: { marginTop: 3 } }, '数据目录：' + data.dataDir) : null,
+          ),
+        ) : h('div', { className: 'dsh-h-faint' }, '读取中…'),
+      )
+    }
+
+    /* ---------------- panel ---------------- */
 
     function Panel() {
       const [selectedDate, setSelectedDate] = useState(null)
@@ -418,11 +951,21 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const styleTag = h('style', { dangerouslySetInnerHTML: { __html: CSS } })
+
       if (!data) {
-        return h('div', { style: S.root },
-          h('div', { style: S.row }, h(HabitIcon, { size: 18 }), h('h2', { style: S.title }, '电脑习惯')),
-          loadError ? h('div', { style: S.bannerError }, loadError) : h('div', { style: S.faint }, loading ? '读取中…' : '暂无数据'),
-          loadError ? h('div', null, h(Button, { onClick: () => { setLoading(true); void load(null) } }, '重试')) : null,
+        return h('div', { className: ROOT_CLASS },
+          styleTag,
+          h('div', { className: 'dsh-h-header' },
+            h('div', { className: 'dsh-h-brand' },
+              h('span', { className: 'dsh-h-mark' }, h(HabitIcon, { size: 17 })),
+              h('h2', { className: 'dsh-h-title' }, '电脑习惯'),
+            ),
+          ),
+          loadError
+            ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', style: { marginTop: 12 } }, loadError)
+            : h('div', { className: 'dsh-h-faint', style: { marginTop: 12 } }, loading ? '读取中…' : '暂无数据'),
+          loadError ? h('div', { className: 'dsh-h-actions', style: { marginTop: 10 } }, h(Button, { onClick: () => { setLoading(true); void load(null) } }, '重试')) : null,
         )
       }
 
@@ -438,181 +981,88 @@ window.__ModuleLoader__.load({
       const settingsDirty = draft && JSON.stringify(draft) !== JSON.stringify(pickDraft(settings))
       const diag = data.diagnostics || {}
 
-      return h('div', { style: S.root },
-        // Header
-        h('div', { style: S.between },
-          h('div', { style: S.row }, h('span', { style: { color: C.brand } }, h(HabitIcon, { size: 19 })), h('h2', { style: S.title }, '电脑习惯')),
-          h('div', { style: S.row },
-            h('span', {
-              style: {
-                fontSize: 11, padding: '1px 7px', borderRadius: 999, border: '1px solid ' + (status.tone === 'error' ? C.error : status.tone === 'warn' ? C.warn : C.border),
-                color: status.tone === 'error' ? C.error : status.tone === 'warn' ? C.warn : C.secondary, whiteSpace: 'nowrap',
-              },
-            }, status.text),
-            h('button', { type: 'button', title: '刷新', style: S.iconBtn, onClick: () => { setActionError(''); void load(data.date, true) } }, h(RefreshIcon)),
-          ),
-        ),
-        // Date bar
-        h('div', { style: S.row },
-          h('button', { type: 'button', style: S.iconBtn, title: '前一天', onClick: () => { setNotice(''); setActionError(''); setSelectedDate(addDayKey(data.date, -1)) } }, '‹'),
-          h('select', { style: S.select, value: data.date, 'aria-label': '选择日期', onChange: (e) => { setNotice(''); setActionError(''); setSelectedDate(e.target.value) } },
-            dates.map((d) => h('option', { key: d, value: d }, d === data.today ? '今天 · ' + d.slice(5) : d)),
-          ),
-          h('button', { type: 'button', style: Object.assign({}, S.iconBtn, data.date >= data.today ? S.btnDisabled : null), title: '后一天', disabled: data.date >= data.today, onClick: () => { setNotice(''); setActionError(''); setSelectedDate(addDayKey(data.date, 1)) } }, '›'),
-          data.date !== data.today ? h('button', { type: 'button', style: S.linkBtn, onClick: () => { setNotice(''); setActionError(''); setSelectedDate(data.today) } }, '回到今天') : null,
-        ),
-        loadError ? h('div', { style: S.bannerError }, '刷新失败：' + loadError) : null,
-        actionError ? h('div', { style: S.bannerError }, actionError) : null,
-        notice ? h('div', { style: S.bannerOk }, notice) : null,
+      return h('div', { className: ROOT_CLASS },
+        styleTag,
+        h(Header, {
+          status,
+          onRefresh: () => { setActionError(''); void load(data.date, true) },
+        }),
+        h(DateBar, {
+          data,
+          dates,
+          onPrev: () => { setNotice(''); setActionError(''); setSelectedDate(addDayKey(data.date, -1)) },
+          onNext: () => { setNotice(''); setActionError(''); setSelectedDate(addDayKey(data.date, 1)) },
+          onPick: (value) => { setNotice(''); setActionError(''); setSelectedDate(value) },
+          onToday: () => { setNotice(''); setActionError(''); setSelectedDate(data.today) },
+        }),
+        loadError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', style: { marginTop: 10 } }, '刷新失败：' + loadError) : null,
+        actionError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', style: { marginTop: 10 } }, actionError) : null,
+        notice ? h('div', { className: 'dsh-h-banner', style: { marginTop: 10 } }, notice) : null,
 
-        // Stats
-        h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 } },
-          h(StatCard, { label: '活跃时长', value: fmtDur(agg.activeMs) }),
-          h(StatCard, { label: '应用切换', value: (agg.switches || 0) + ' 次', sub: agg.averageBlockMs ? '平均连续 ' + fmtDur(agg.averageBlockMs) : null }),
-          h(StatCard, { label: '空闲 / 离开', value: fmtDur(agg.idleMs) }),
-          h(StatCard, { label: '最长专注', value: agg.focusBlocks && agg.focusBlocks[0] ? fmtDur(agg.focusBlocks[0].activeMs) : '—', sub: agg.focusBlocks && agg.focusBlocks[0] ? agg.focusBlocks[0].app + ' ' + agg.focusBlocks[0].period : null }),
-        ),
+        h(StatGrid, { agg }),
 
-        // AI report
+        h(ReportSection, {
+          data,
+          settings,
+          reportData,
+          analyzing,
+          hasEnough,
+          liveError,
+          onAnalyze: handleAnalyze,
+          detailsOpen,
+          onToggleDetails: (e) => setDetailsOpen(Boolean(e.currentTarget && e.currentTarget.open)),
+          onCopy: handleCopy,
+          copied,
+          preview,
+          previewLoading,
+          previewError,
+          onOpenPreview: loadPreview,
+          onReloadPreview: loadPreview,
+        }),
+
         h(Section, {
-          title: 'AI 日报与建议',
-          right: h(Button, {
-            variant: 'primary',
-            onClick: handleAnalyze,
-            disabled: analyzing || !hasEnough,
-            title: hasEnough ? '' : '这一天的活跃记录不足 1 分钟，无法分析',
-          }, analyzing ? '分析中…' : reportData ? '重新分析' : '立即分析'),
+          title: '应用时长排行',
+          meta: agg.apps && agg.apps.length ? '前 ' + Math.min(8, agg.apps.length) + ' 项' : null,
         },
-          analyzing ? h('div', { style: { fontSize: 12, color: C.secondary } }, '模型正在阅读这一天的统计上下文（按你的隐私设置生成），通常需要几十秒…') : null,
-          !analyzing && !reportData ? (
-            liveError
-              ? h('div', { style: Object.assign({}, S.bannerError, { display: 'flex', flexDirection: 'column', gap: 6 }) },
-                  h('div', null, '自动/上次分析失败：' + liveError),
-                  hasEnough ? h('div', null, h(Button, { onClick: handleAnalyze }, '重试分析')) : null,
-                )
-              : h('div', { style: Object.assign({}, S.card, { color: C.secondary, display: 'flex', flexDirection: 'column', gap: 3 }) },
-                  h('div', null, hasEnough ? (data.date === data.today ? '今天还没有日报。' : '这一天还没有日报。') : '这一天还没有可分析的活跃记录。'),
-                  h('div', { style: { fontSize: 11.5, color: C.tertiary } }, settings.autoAnalyze ? '每天 ' + settings.analysisTime + ' 自动生成；现在也可以点右上角“立即分析”。' : '自动分析已关闭；需要时点右上角“立即分析”。'),
-                )
-          ) : null,
-          reportData && liveError ? h('div', { style: S.bannerError }, '重新分析失败，下面是上一次的日报：' + liveError) : null,
-          reportData ? h(ReportBlock, { data, detailsOpen, onToggleDetails: (e) => setDetailsOpen(Boolean(e.currentTarget && e.currentTarget.open)), onCopy: handleCopy, copied }) : null,
-          h('details', {
-            style: { borderTop: '1px solid ' + C.border, paddingTop: 8, marginTop: 2 },
-            onToggle: (e) => { if (e.currentTarget && e.currentTarget.open && !preview && !previewLoading) void loadPreview() },
-          },
-            h('summary', { style: { cursor: 'pointer', fontSize: 12, color: C.secondary } }, '查看将发送给 AI 的数据'),
-            h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 } },
-              previewLoading ? h('div', { style: S.faint }, '读取中…') : null,
-              previewError ? h('div', { style: S.bannerError }, '预览失败：' + previewError) : null,
-              preview ? h('div', null,
-                h('div', { style: S.faint }, '日期 ' + preview.date + ' · 完整提示词共 ' + preview.chars + ' 字符（与「立即分析」使用同一个构建函数，预览不会调用模型）'),
-                h('div', { style: { display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' } },
-                  h(Button, { onClick: loadPreview, style: { padding: '2px 8px', fontSize: 11.5 } }, '重新读取预览'),
-                ),
-                h('pre', { style: { whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontFamily: 'var(--dsw-font-markdown-code-font-family, ui-monospace, monospace)', fontSize: 11, lineHeight: 1.5, background: C.layer2, borderRadius: 6, padding: '8px 9px', margin: '6px 0 0', maxHeight: 260, overflowY: 'auto' } }, JSON.stringify(preview.payload, null, 2)),
-                h('details', { style: { marginTop: 4 } },
-                  h('summary', { style: { cursor: 'pointer', color: C.secondary, fontSize: 11.5 } }, '完整提示词'),
-                  h('pre', { style: { whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontFamily: 'var(--dsw-font-markdown-code-font-family, ui-monospace, monospace)', fontSize: 11, lineHeight: 1.5, background: C.layer2, borderRadius: 6, padding: '8px 9px', margin: '6px 0 0', maxHeight: 260, overflowY: 'auto' } }, preview.prompt || ''),
-                ),
-              ) : (!previewLoading && !previewError ? h('div', { style: S.faint }, '打开后自动读取；内容按当前隐私设置实时生成，不会调用模型。') : null),
-            ),
-          ),
+          (hasEnough || (agg.apps && agg.apps.length))
+            ? h(AppRows, { apps: agg.apps })
+            : h('div', { className: 'dsh-h-faint' }, '这一天还没有应用记录。今天开启采集后，数据会出现在这里。'),
         ),
 
-        // Apps
-        h(Section, { title: '应用时长排行' },
-          hasEnough || (agg.apps && agg.apps.length) ? h(AppRows, { apps: agg.apps }) : h('div', { style: S.faint }, '这一天还没有应用记录。今天开启采集后，数据会出现在这里。'),
+        h(Section, {
+          title: '意图分类（本机规则）',
+          meta: agg.categories && agg.categories.length ? '前 ' + Math.min(8, agg.categories.length) + ' 项' : null,
+        },
+          agg.categories && agg.categories.length ? h(CategoryRows, { categories: agg.categories }) : h('div', { className: 'dsh-h-faint' }, '还没有分类统计。'),
+          agg.categories && agg.categories.length ? h('div', { className: 'dsh-h-faint' }, '按应用名/标题匹配本机规则；私有分类不会进入 AI。规则可在下方设置里改。') : null,
         ),
 
-        // Categories
-        h(Section, { title: '意图分类（本机规则）' },
-          agg.categories && agg.categories.length ? h(CategoryRows, { categories: agg.categories }) : h('div', { style: S.faint }, '还没有分类统计。'),
-          agg.categories && agg.categories.length ? h('div', { style: S.faint }, '按应用名/标题匹配本机规则；私有分类不会进入 AI。规则可在下方设置里改。') : null,
-        ),
-
-        // Timeline
         h(Section, { title: '主要活动片段' },
           h(TimelineRows, { segments: agg.topSegments || [] }),
-          agg.topSegments && agg.topSegments.length ? h('div', { style: S.faint }, '按停留时长取前 12 段，标题仅显示在本机面板。') : null,
+          agg.topSegments && agg.topSegments.length ? h('div', { className: 'dsh-h-faint' }, '按停留时长取前 12 段，标题仅显示在本机面板。') : null,
         ),
 
-        // Collector line
-        h('div', { style: { fontSize: 11.5, color: C.secondary, borderTop: '1px solid ' + C.border, paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 2 } },
+        h('div', { className: 'dsh-h-foot', style: { paddingTop: 14, marginTop: 16, borderTop: '1px solid ' + C.border } },
           h('div', null, collectorDetail(data)),
-          data.collector && data.collector.sync && data.collector.sync.ok === false ? h('div', { style: { color: C.error, wordBreak: 'break-word' } }, '采集器同步失败：' + (data.collector.sync.error || '')) : null,
+          data.collector && data.collector.sync && data.collector.sync.ok === false
+            ? h('div', { style: { color: C.error, marginTop: 2 } }, '采集器同步失败：' + (data.collector.sync.error || ''))
+            : null,
         ),
 
-        // Settings
-        h('details', { style: { borderTop: '1px solid ' + C.border, paddingTop: 10 } },
-          h('summary', { style: { cursor: 'pointer', fontSize: 12.5, fontWeight: 650, color: C.primary } }, '采集与隐私设置'),
-          draft ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 } },
-            h('label', { style: S.checkRow },
-              h('input', { type: 'checkbox', style: S.checkbox, checked: Boolean(draft.enabled), onChange: (e) => applyDraft({ enabled: e.target.checked }) }),
-              h('span', null, h('span', { style: { fontWeight: 600 } }, '开启采集'), h('span', { style: { color: C.secondary, display: 'block', fontSize: 11.5 } }, '关闭会停止后台采集器并移除开机自启；已记录的原始数据保留。')),
-            ),
-            h('label', { style: S.checkRow },
-              h('input', { type: 'checkbox', style: S.checkbox, checked: Boolean(draft.autoStart), disabled: !draft.enabled, onChange: (e) => applyDraft({ autoStart: e.target.checked }) }),
-              h('span', null, h('span', { style: { fontWeight: 600 } }, '开机自启采集器'), h('span', { style: { color: C.secondary, display: 'block', fontSize: 11.5 } }, 'Windows 登录后自动在后台采集（当前用户级，不请求管理员权限）。')),
-            ),
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-              h('label', { style: Object.assign({}, S.checkRow, { flex: 1, minWidth: 130 }) },
-                h('input', { type: 'checkbox', style: S.checkbox, checked: Boolean(draft.autoAnalyze), onChange: (e) => applyDraft({ autoAnalyze: e.target.checked }) }),
-                h('span', null, h('span', { style: { fontWeight: 600 } }, '每天自动生成日报'), h('span', { style: { color: C.secondary, display: 'block', fontSize: 11.5 } }, 'DSH 当时没开，会在下次启动补跑前一天。')),
-              ),
-              h('input', { type: 'time', value: draft.analysisTime, disabled: !draft.autoAnalyze, style: Object.assign({}, S.input, { width: 88, colorScheme: 'inherit' }), 'aria-label': '自动分析时间', onChange: (e) => applyDraft({ analysisTime: e.target.value || '22:00' }) }),
-            ),
-            h('label', { style: S.checkRow },
-              h('input', { type: 'checkbox', style: S.checkbox, checked: Boolean(draft.redactLocalReports), onChange: (e) => applyDraft({ redactLocalReports: e.target.checked }) }),
-              h('span', null, h('span', { style: { fontWeight: 600 } }, '本地日报也做脱敏'), h('span', { style: { color: C.secondary, display: 'block', fontSize: 11.5 } }, '日报 Markdown 也去掉 URL 参数、邮箱和长 Token。')),
-            ),
-            h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
-              h('label', { style: { fontSize: 12, fontWeight: 600 } }, '发给 AI 的标题档位'),
-              h('select', { style: Object.assign({}, S.select, { width: '100%' }), value: draft.aiTitleMode, onChange: (e) => applyDraft({ aiTitleMode: e.target.value }) },
-                h('option', { value: 'redacted' }, '脱敏标题（默认：去 URL 参数、邮箱、长 Token）'),
-                h('option', { value: 'none' }, '仅统计：不发送任何窗口标题'),
-              ),
-            ),
-            h('label', { style: S.checkRow },
-              h('input', { type: 'checkbox', style: S.checkbox, checked: Boolean(draft.aiExcludeUncategorized), onChange: (e) => applyDraft({ aiExcludeUncategorized: e.target.checked }) }),
-              h('span', null, h('span', { style: { fontWeight: 600 } }, '未分类的活动也不进 AI'), h('span', { style: { color: C.secondary, display: 'block', fontSize: 11.5 } }, '勾选后，未命中任何分类规则的样本在送入 AI 前被剔除；本地面板仍可见。')),
-            ),
-            h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
-              h('label', { style: { fontSize: 12, fontWeight: 600 } }, '分类规则（JSON 数组；name 用 > 分层，regex 忽略大小写匹配应用名或标题，priority 可省略，private: true 不进 AI）'),
-              h('textarea', { rows: 10, style: Object.assign({}, S.textarea, { fontFamily: 'var(--dsw-font-markdown-code-font-family, ui-monospace, monospace)', fontSize: 11 }), value: draft.categoriesText, spellCheck: false, onChange: (e) => applyDraft({ categoriesText: e.target.value }) }),
-              h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' } },
-                h(Button, { onClick: () => applyDraft({ categoriesText: JSON.stringify(Array.isArray(data.defaultCategories) ? data.defaultCategories : [], null, 2) }), style: { padding: '2px 8px', fontSize: 11.5 } }, '恢复内置默认分类'),
-                h('span', { style: S.faint }, '保存时校验正则；无效规则会被拒绝'),
-              ),
-            ),
-            h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
-              h('label', { style: { fontSize: 12, fontWeight: 600 } }, '排除的应用（每行一个进程名，忽略大小写与 .exe；命中不写入）'),
-              h('textarea', { rows: 4, style: S.textarea, value: draft.excludeAppsText, spellCheck: false, onChange: (e) => applyDraft({ excludeAppsText: e.target.value }) }),
-            ),
-            h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
-              h('label', { style: { fontSize: 12, fontWeight: 600 } }, '排除的窗口标题关键词（每行一个，子串匹配；命中不写入）'),
-              h('textarea', { rows: 3, style: S.textarea, value: draft.excludeTitleKeywordsText, spellCheck: false, onChange: (e) => applyDraft({ excludeTitleKeywordsText: e.target.value }) }),
-            ),
-            h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
-              h('label', { style: { fontSize: 12, fontWeight: 600 } }, '隐私规则（JSON 数组）：{ pattern, field: "app" | "title", action: "drop" | "redact", replacement? }'),
-              h('textarea', { rows: 4, style: Object.assign({}, S.textarea, { fontFamily: 'var(--dsw-font-markdown-code-font-family, ui-monospace, monospace)', fontSize: 11 }), value: draft.privacyRulesText, spellCheck: false, onChange: (e) => applyDraft({ privacyRulesText: e.target.value }) }),
-              h('span', { style: S.faint }, 'drop = 整条不记录；redact = 把命中的字段替换为 replacement（默认「已隐藏」）并保留应用/时长。示例：[{"pattern":"银行|网银","field":"title","action":"redact","replacement":"[已隐藏]"}]。新规则对采集即时生效，也会在读聚合时重新过滤旧原始数据；磁盘上的旧 JSONL 文件要等保留期轮转或手动清理才会消失。'),
-            ),
-            diag.initError || diag.tickError || diag.syncError ? h('div', { style: { fontSize: 11.5, color: C.warn, wordBreak: 'break-word' } },
-              [diag.initError ? '初始化：' + diag.initError : '', diag.tickError ? '调度：' + diag.tickError : '', diag.syncError ? '采集器：' + diag.syncError : ''].filter(Boolean).join('；')) : null,
-            diag.routeOk === false && diag.routeReason && diag.routeReason !== 'not-run' ? h('div', { style: { fontSize: 11.5, color: C.warn } }, '面板接口状态：' + diag.routeReason) : null,
-            h('div', { style: S.row },
-              h(Button, { variant: 'primary', onClick: handleSaveSettings, disabled: saving || !settingsDirty }, saving ? '保存中…' : '保存设置'),
-              h(Button, { onClick: () => { setDraft(pickDraft(settings)); setActionError(''); setNotice('') }, disabled: saving || !settingsDirty }, '撤销修改'),
-              settingsDirty ? h('span', { style: S.faint }, '有未保存的修改') : null,
-            ),
-            h('div', { style: { fontSize: 11.5, color: C.tertiary, lineHeight: 1.6 } },
-              '所有原始记录只保存在这台电脑。不截屏、不记录按键、不读取剪贴板；生成日报时按上方「发给 AI 的标题档位」把聚合统计（以及脱敏标题或仅统计）交给 DSH 的模型服务；私有分类与勾选排除的未分类活动在送入 AI 前整体剔除。',
-              data.dataDir ? h('div', { style: { marginTop: 3, wordBreak: 'break-all' } }, '数据目录：' + data.dataDir) : null,
-            ),
-          ) : h('div', { style: S.faint }, '读取中…'),
-        ),
-        diag.modelTarget === null && !reportData ? h('div', { style: { fontSize: 11, color: C.tertiary } }, '提示：生成日报需要先在 DSH 里选择可用的模型。') : null,
+        h(SettingsSection, {
+          data,
+          settings,
+          draft,
+          diag,
+          saving,
+          settingsDirty,
+          applyDraft,
+          onSave: handleSaveSettings,
+          onRevert: (s) => setDraft(pickDraft(s)),
+          onClearMessages: () => { setActionError(''); setNotice('') },
+        }),
+
+        diag.modelTarget === null && !reportData ? h('div', { className: 'dsh-h-faint', style: { marginTop: 12 } }, '提示：生成日报需要先在 DSH 里选择可用的模型。') : null,
       )
     }
 
@@ -621,9 +1071,13 @@ window.__ModuleLoader__.load({
       static getDerivedStateFromError(error) { return { error } }
       render() {
         if (this.state.error) {
-          return h('div', { style: { padding: 14, fontSize: 12, color: 'var(--dsw-alias-label-error, #d9534f)' } },
-            '电脑习惯面板出错：' + String((this.state.error && this.state.error.message) || this.state.error),
-            h('div', { style: { marginTop: 8 } }, h('button', { type: 'button', onClick: () => this.setState({ error: null }), style: S.btn }, '重试')),
+          return h('div', { className: ROOT_CLASS },
+            h('div', { className: 'dsh-h-banner', 'data-tone': 'error' },
+              '电脑习惯面板出错：' + String((this.state.error && this.state.error.message) || this.state.error),
+            ),
+            h('div', { className: 'dsh-h-actions', style: { marginTop: 10 } },
+              h('button', { type: 'button', className: 'dsh-h-btn', onClick: () => this.setState({ error: null }) }, '重试'),
+            ),
           )
         }
         return this.props.children
