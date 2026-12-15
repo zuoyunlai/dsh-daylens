@@ -1,0 +1,6 @@
+# dsh-habit · bundle patch
+# 行 id 与包名一致；Client 半边（右侧栏「电脑习惯」面板）由 package.json 的 dsh.client 段携带。
+- insert:
+    - id: dsh-habit
+      name: 'dsh-habit'
+      config: {}

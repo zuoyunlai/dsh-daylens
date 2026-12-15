@@ -1,0 +1,336 @@
+/** dsh-habit Host half: local HTTP API, daily analysis scheduler, LLM report generation, collector lifecycle. */
+import { createRequire } from 'node:module'
+import { readdirSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import {
+  resolveDataDir, ensureDirs, readEffectiveSettings, writeEffectiveSnapshot, readSamples,
+  listReportDates, readReport, writeReport, readAnalysisState, writeAnalysisState, cleanupRaw,
+  atomicWrite, pathsOf,
+} from './lib/store.js'
+import { aggregateSamples, buildAiPayload, redactText } from './lib/aggregate.js'
+import {
+  buildPrompt, collectText, pickReport, renderMarkdown, redactMarkdown,
+} from './lib/analyze.js'
+import { autoAnalysisTargets } from './lib/schedule.js'
+import { dayKey, addDaysKey, isValidDate } from './lib/dates.js'
+import { createHabitApi, registerHabitRoutes, httpError } from './lib/api.js'
+import * as collectorControl from './lib/collector-control.js'
+
+/** Keep the same id as cordis.patch.yml. */
+export const name = 'dsh-habit'
+
+function loadSchema() {
+  const candidates = []
+  if (process.env.DSH_PROFILE_DIR) candidates.push(process.env.DSH_PROFILE_DIR)
+  try {
+    const profilesDir = path.join(process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), 'profiles')
+    for (const entry of readdirSync(profilesDir, { withFileTypes: true })) {
+      if (entry.isDirectory()) candidates.push(path.join(profilesDir, entry.name))
+    }
+  } catch { /* no profiles dir */ }
+  for (const base of [null, ...candidates.map((d) => path.join(d, 'package.json'))]) {
+    try {
+      const req = base ? createRequire(base) : createRequire(import.meta.url)
+      const loaded = req('@deepseek-ai/schemastery')
+      const schema = loaded?.default ?? loaded
+      if (schema) return schema
+    } catch { /* try next root */ }
+  }
+  return null
+}
+
+const Schema = loadSchema()
+
+export const Config = Schema
+  ? Schema.object({
+      enabled: Schema.boolean().default(true).description('是否采集。false = 停止采集器并移除开机自启。'),
+      autoStart: Schema.boolean().default(true).description('采集器是否随 Windows 登录开机自启（当前用户级，不请求管理员权限）。'),
+      sampleIntervalMs: Schema.number().min(1000).max(60000).default(5000).description('窗口采样间隔（毫秒）。'),
+      idleThresholdSec: Schema.number().min(30).max(7200).default(300).description('超过多少秒没有键鼠输入就记为“空闲/离开”。'),
+      analysisTime: Schema.string().default('22:00').description('每日自动生成 AI 日报的本地时间（HH:MM）。DSH 当时没开则下次启动补跑前一天。'),
+      autoAnalyze: Schema.boolean().default(true).description('到点自动生成日报。关掉后仍可在面板手动“立即分析”。'),
+      useDefaultExclusions: Schema.boolean().default(true).description('是否启用内置隐私排除项（常见密码管理器、InPrivate / 无痕 / Incognito 窗口）。设为 false 时只用 excludeApps / excludeTitleKeywords 里显式配置的列表。面板保存的排除名单会整体覆盖默认值。'),
+      excludeApps: Schema.array(Schema.string()).default([]).description('在默认排除之外额外排除的应用（进程名，忽略大小写与 .exe 后缀）。命中的样本不会被写入。'),
+      excludeTitleKeywords: Schema.array(Schema.string()).default([]).description('在默认排除之外额外排除的窗口标题关键词（子串，忽略大小写）。'),
+      rawKeepDays: Schema.number().min(0).max(365).default(14).description('原始采样保留天数；0 = 永久保留。日报不会自动删除。'),
+      redactLocalReports: Schema.boolean().default(true).description('渲染后的 Markdown 日报也做一次脱敏（URL 参数、邮箱、长 Token）。'),
+      redactPatterns: Schema.array(Schema.string()).default([]).description('额外的脱敏正则（全局、忽略大小写），只影响发送给模型和日报的文本，不改写原始采样。'),
+      llmProvider: Schema.string().default('').description('可选：指定 LLM provider；与 llmModel 同时填写才生效，否则跟随当前默认模型。'),
+      llmModel: Schema.string().default('').description('可选：指定 LLM model；与 llmProvider 同时填写才生效。'),
+      llmTimeoutSec: Schema.number().min(15).max(600).default(150).description('单次日报生成的超时（秒）。'),
+      dataDir: Schema.string().default('').description('数据目录；留空 = ~/.dsh/dsh-habit（或 $DSH_HABIT_DIR）。'),
+    })
+  : undefined
+
+function userMessage(text) {
+  return { role: 'user', content: [{ type: 'text', text }] }
+}
+
+async function withTimeoutAndAbort(factory, ms) {
+  const ac = new AbortController()
+  let timer = null
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      try { ac.abort(new Error('timeout')) } catch { /* ignore */ }
+      reject(new Error(`模型调用超时（${Math.round(ms / 1000)} 秒）`))
+    }, ms)
+  })
+  try {
+    return await Promise.race([factory(ac.signal), timeout])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export function apply(ctx, config = {}) {
+  const dataDir = resolveDataDir(config.dataDir)
+  const runtime = {
+    running: new Map(),
+    lastStartAt: 0,
+    lastCleanupAt: 0,
+    collectorSync: null,
+    routeReport: { ok: false, reason: 'not-run', attempts: [], disposers: 0 },
+    initError: '',
+    tickError: '',
+    syncError: '',
+  }
+
+  async function persistHostState() {
+    try {
+      const payload = {
+        at: Date.now(),
+        version: 1,
+        dataDir,
+        routeReport: runtime.routeReport,
+        collectorSync: runtime.collectorSync,
+        initError: runtime.initError,
+        tickError: runtime.tickError,
+        syncError: runtime.syncError,
+        modelTarget: resolveTarget(),
+      }
+      await atomicWrite(pathsOf(dataDir).hostStateFile, JSON.stringify(payload, null, 2) + '\n')
+    } catch { /* diagnostics are best effort */ }
+  }
+
+  const ready = (async () => {
+    await ensureDirs(dataDir)
+    await writeEffectiveSnapshot(dataDir, config)
+  })().catch((error) => {
+    runtime.initError = String(error?.message || error).slice(0, 300)
+    void persistHostState()
+  })
+
+  function optionalService(key) {
+    try { return ctx.get(key) || null } catch { return null }
+  }
+
+  function resolveTarget() {
+    if (typeof config.llmProvider === 'string' && config.llmProvider.trim() && typeof config.llmModel === 'string' && config.llmModel.trim()) {
+      return { provider: config.llmProvider.trim(), model: config.llmModel.trim() }
+    }
+    const service = optionalService('agentDefaultModel')
+    const selection = service && typeof service.currentSelection === 'function' ? service.currentSelection() : null
+    if (selection && selection.provider && selection.model) return { provider: selection.provider, model: selection.model }
+    return null
+  }
+  runtime.resolveTarget = resolveTarget
+
+  async function runAnalysis(date, { trigger = 'manual', force = false } = {}) {
+    await ready
+    if (!isValidDate(date)) throw httpError(400, '日期格式应为 YYYY-MM-DD')
+    if (runtime.running.has(date)) throw httpError(409, '这一天的分析正在进行中，请稍候')
+
+    const task = (async () => {
+      try {
+        const { settings } = await readEffectiveSettings(dataDir, config)
+        const existing = await readReport(dataDir, date)
+        if (existing && !force && trigger === 'auto') return existing
+        const samples = await readSamples(dataDir, date)
+        const agg = aggregateSamples(samples, { date, settings, sampleIntervalMs: settings.sampleIntervalMs })
+        if (agg.activeMs < 60000) throw httpError(400, '这一天的活跃记录不足 1 分钟，暂时没有可分析的数据')
+        const llm = optionalService('llm')
+        if (!llm || typeof llm.stream !== 'function') throw httpError(503, '宿主 llm 服务不可用，无法生成日报')
+        const target = resolveTarget()
+        if (!target) throw httpError(503, '没有可用模型（解析不到当前模型选择）')
+
+        let stateMap = await readAnalysisState(dataDir)
+        const prevAutoAttempted = Boolean(stateMap[date]?.autoAttempted)
+        stateMap[date] = { status: 'running', at: Date.now(), trigger, autoAttempted: prevAutoAttempted || trigger === 'auto' }
+        await writeAnalysisState(dataDir, stateMap)
+
+        try {
+          const payload = buildAiPayload(date, agg, settings)
+          const prompt = buildPrompt(payload)
+          let reasoningEffort
+          try {
+            const info = await llm.resolveModelInfo?.(target.provider, target.model)
+            const efforts = info?.reasoning?.efforts || []
+            if (efforts.length > 0) reasoningEffort = efforts[0].id
+          } catch { /* model info optional */ }
+
+          const timeoutMs = Math.max(15, Number(settings.llmTimeoutSec) || 150) * 1000
+          const raw = await withTimeoutAndAbort((signal) => collectText(llm.stream({
+            provider: target.provider,
+            model: target.model,
+            messages: [userMessage(prompt)],
+            temperature: 0,
+            maxTokens: 8000,
+            signal,
+            ...(reasoningEffort ? { reasoningEffort } : {}),
+          })), timeoutMs)
+
+          const report = pickReport(raw.text, raw.reasoning)
+          if (!report) {
+            throw new Error(`模型输出不是有效的日报 JSON${raw.finish === 'max-tokens' ? '（输出被截断）' : ''}`)
+          }
+          const meta = {
+            date,
+            generatedAt: Date.now(),
+            provider: target.provider,
+            model: target.model,
+            trigger,
+            activeMs: agg.activeMs,
+            idleMs: agg.idleMs,
+            switches: agg.switches,
+          }
+          let markdown = renderMarkdown(date, report, meta, payload)
+          if (settings.redactLocalReports) markdown = redactMarkdown(markdown, settings)
+          await writeReport(dataDir, date, { report, markdown, meta })
+          stateMap = await readAnalysisState(dataDir)
+          stateMap[date] = {
+            status: 'ok', at: Date.now(), trigger,
+            autoAttempted: Boolean(stateMap[date]?.autoAttempted) || trigger === 'auto',
+            provider: target.provider, model: target.model,
+          }
+          await writeAnalysisState(dataDir, stateMap)
+          return await readReport(dataDir, date)
+        } catch (error) {
+          const message = String(error?.message || error).slice(0, 500)
+          try {
+            stateMap = await readAnalysisState(dataDir)
+            stateMap[date] = {
+              status: 'error', at: Date.now(), error: message, trigger,
+              autoAttempted: Boolean(stateMap[date]?.autoAttempted) || trigger === 'auto',
+            }
+            await writeAnalysisState(dataDir, stateMap)
+          } catch { /* state write failure must not hide the original error */ }
+          throw error
+        }
+      } finally {
+        runtime.running.delete(date)
+      }
+    })()
+
+    runtime.running.set(date, task)
+    return task
+  }
+
+  let reconcileChain = Promise.resolve()
+  function reconcileCollector() {
+    reconcileChain = reconcileChain.then(async () => {
+      await ready
+      if (runtime.initError) throw new Error(runtime.initError)
+      const { settings } = await readEffectiveSettings(dataDir, config)
+      const res = await collectorControl.syncCollector({ dataDir, settings, runtime, now: Date.now() })
+      runtime.collectorSync = { ...res, at: Date.now() }
+      runtime.syncError = res.ok === false ? (res.error || '采集器不可用') : ''
+      void persistHostState()
+      return res
+    }).catch((error) => {
+      runtime.syncError = String(error?.message || error).slice(0, 300)
+      runtime.collectorSync = { ok: false, error: runtime.syncError, at: Date.now() }
+      void persistHostState()
+      return { ok: false, error: runtime.syncError }
+    })
+    return reconcileChain
+  }
+
+  let ticking = false
+  async function tick() {
+    if (ticking) return
+    ticking = true
+    try {
+      await ready
+      if (runtime.initError) return
+      const { settings } = await readEffectiveSettings(dataDir, config)
+      if (Date.now() - runtime.lastCleanupAt > 3600e3) {
+        runtime.lastCleanupAt = Date.now()
+        await cleanupRaw(dataDir, settings.rawKeepDays).catch(() => {})
+      }
+      await reconcileCollector()
+
+      const now = new Date()
+      const today = dayKey(now.getTime())
+      const yesterday = addDaysKey(today, -1)
+      const stateMap = await readAnalysisState(dataDir)
+      const reportDates = new Set(await listReportDates(dataDir))
+
+      async function hasActiveData(date) {
+        const raw = await readSamples(dataDir, date)
+        const agg = aggregateSamples(raw, { date, settings, sampleIntervalMs: settings.sampleIntervalMs })
+        return agg.activeMs >= 60000
+      }
+      const activeToday = await hasActiveData(today).catch(() => false)
+      const activeYesterday = today !== yesterday ? await hasActiveData(yesterday).catch(() => false) : false
+
+      const targets = autoAnalysisTargets({
+        today,
+        yesterday,
+        nowMinutes: now.getHours() * 60 + now.getMinutes(),
+        analysisTime: settings.analysisTime,
+        autoAnalyze: settings.autoAnalyze,
+        isDone: (d) => reportDates.has(d),
+        autoAttempted: (d) => Boolean(stateMap[d]?.autoAttempted),
+        hasActiveData: (d) => (d === today ? activeToday : d === yesterday ? activeYesterday : false),
+      })
+      for (const target of targets) {
+        if (runtime.running.has(target.date)) continue
+        try { await runAnalysis(target.date, { trigger: 'auto', force: false }) } catch { /* recorded in analysis state */ }
+      }
+      runtime.tickError = ''
+    } catch (error) {
+      runtime.tickError = String(error?.message || error).slice(0, 300)
+    } finally {
+      ticking = false
+      void persistHostState()
+    }
+  }
+
+  const api = createHabitApi({ dataDir, getConfig: () => config, runAnalysis, reconcile: reconcileCollector, runtime })
+
+  function startRoutes(webServer) {
+    if (runtime.routeReport.ok) return () => {}
+    runtime.routeReport = { ok: false, reason: 'not-run', attempts: [], disposers: 0 }
+    const res = registerHabitRoutes(webServer, api, runtime.routeReport)
+    if (!res.ok) runtime.routeReport.ok = false
+    void persistHostState()
+    return () => {
+      for (const dispose of res.disposers) {
+        try { if (typeof dispose === 'function') dispose() } catch { /* ignore */ }
+      }
+      runtime.routeReport.ok = false
+      runtime.routeReport.reason = 'disposed'
+    }
+  }
+
+  if (typeof ctx.inject === 'function') {
+    ctx.effect(() => ctx.inject(['webServer'], (injected) => startRoutes(injected.get('webServer'))))
+  } else {
+    const webServer = optionalService('webServer')
+    if (webServer) ctx.effect(() => startRoutes(webServer))
+    else {
+      runtime.routeReport.reason = 'webServer-unavailable'
+      runtime.routeReport.ok = false
+    }
+  }
+
+  ctx.effect(() => {
+    const kick = setTimeout(() => { void tick() }, 1500)
+    const interval = setInterval(() => { void tick() }, 30000)
+    return () => {
+      clearTimeout(kick)
+      clearInterval(interval)
+    }
+  })
+}

@@ -1,0 +1,83 @@
+{
+  "name": "dsh-habit",
+  "version": "0.1.0",
+  "description": "电脑习惯：在本机记录前台窗口使用（应用、标题、时长、空闲），每天由 AI 基于聚合统计与脱敏标题生成日报和改进建议，并在 DSH 右侧栏回看。",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "icon": "./icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./index.js": "./index.js",
+    "./client": "./client.js",
+    "./client.js": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json",
+    "./lib/*": "./lib/*"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "collector",
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale",
+    "docs",
+    "README.md"
+  ],
+  "dependencies": {},
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.0",
+    "@deepseek-ai/dsh": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/schemastery": "^3.18.2",
+    "@deepseek-ai/dsh-client-ui-sidebar-right": "^0.3.0-rc.2",
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": { "optional": true },
+    "@deepseek-ai/schemastery": { "optional": true },
+    "@deepseek-ai/dsh-client-ui-sidebar-right": { "optional": true },
+    "react": { "optional": true }
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": ">=0.3.0-rc.2 <0.4.0-0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "manifestVersion": 1,
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-slots"
+      ]
+    },
+    "disclosure": {
+      "endpoints": [],
+      "llmEgress": "仅生成日报时（默认每天 22:00 一次，或手动“立即分析”）：把当天的聚合统计（应用时长、切换次数、专注时段、按小时活跃分钟）与脱敏后的窗口标题（去掉 URL 参数、邮箱、长 Token）交给宿主 llm 服务做一次调用，provider/model 跟随当前模型或插件配置；不写死任何第三方地址，不上传原始采样。",
+      "retention": "原始采样在 ~/.dsh/dsh-habit/raw，默认保留 14 天（可配 0=永久）；日报在 reports/，不自动删除。排除名单命中的应用/窗口从不写入；不截屏、不记录按键或剪贴板。",
+      "systemPrompt": "不注入任何系统提示。",
+      "background": "安装并启用后，会在当前用户目录部署 PowerShell 采集器，并在 HKCU Run 注册 DSH-Habit-Collector 开机自启；在面板关闭采集开关会移除自启并停止采集器。"
+    }
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "habits",
+    "activity",
+    "productivity"
+  ],
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test --test-isolation=none tests/*.test.mjs",
+    "check": "node --check index.js && node --check client.js && node --check lib/api.js && node --check lib/aggregate.js && node --check lib/analyze.js && node --check lib/store.js && node --check lib/collector-control.js && node --check lib/dates.js && node --check lib/schedule.js"
+  }
+}
