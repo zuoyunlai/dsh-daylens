@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  aggregateSamples, buildAiPayload, redactTitle, redactText, formatDuration, normalizeAppKey, isExcluded,
+  aggregateSamples, buildAiPayload, redactTitle, redactText, formatDuration, normalizeAppKey, isExcluded, normalizeTitle,
 } from '../lib/aggregate.js'
 
 const T0 = new Date(2026, 11, 16, 9, 0, 0).getTime()
@@ -155,4 +155,118 @@ test('formatDuration is human friendly', () => {
   assert.equal(formatDuration(60000), '1 分钟')
   assert.equal(formatDuration(3600000), '1 小时')
   assert.equal(formatDuration(4980000), '1 小时 23 分')
+})
+
+// ---- R1: AFK/lock backdating from ActivityWatch afk semantics ----
+
+test('idleSince backdates the idle tail: time after last input is not counted as active', () => {
+  const active = samplesFor('Code', 'a.js', 6, T0) // t0..t5, each [ti, ti+5s)
+  const idleSince = T0 + 2 * STEP + 2000 // last input was 2s into sample t2
+  const idle = [{ v: 1, t: T0 + 6 * STEP, app: 'Code', title: 'a.js', idle: true, idleSince }]
+  const agg = aggregateSamples([...active, ...idle], { sampleIntervalMs: STEP })
+  // t0, t1 full (10s) + t2 partial (2s); t3..t5 fully reclassified as idle + idle sample (5s) + t2 remainder (3s)
+  assert.equal(agg.activeMs, 12000)
+  assert.equal(agg.idleMs, 23000)
+  assert.equal(agg.trackedMs, 35000)
+  assert.equal(agg.apps.length, 1)
+  assert.equal(agg.apps[0].activeMs, 12000)
+  assert.equal(agg.sampleCount, 3)
+  assert.equal(agg.idleSampleCount, 4)
+  assert.equal(agg.blockCount, 1)
+  assert.equal(agg.focusBlocks[0].activeMs, 12000)
+  assert.equal(agg.topSegments.length, 1)
+  assert.equal(agg.topSegments[0].activeMs, 12000)
+  assert.equal(agg.topSegments[0].end, idleSince)
+  assert.equal(agg.medianBlockMs, 12000)
+})
+
+test('lock-triggered idle (idleSince == detection time) does not trim earlier active samples', () => {
+  const active = samplesFor('Code', 'a.js', 4, T0) // 20s active
+  const idle = [{ v: 1, t: T0 + 4 * STEP, app: '', title: '', idle: true, idleSince: T0 + 4 * STEP }]
+  const agg = aggregateSamples([...active, ...idle], { sampleIntervalMs: STEP })
+  assert.equal(agg.activeMs, 20000)
+  assert.equal(agg.idleMs, 5000)
+  assert.equal(agg.apps[0].activeMs, 20000)
+  assert.equal(agg.sampleCount, 4)
+})
+
+test('legacy samples without idleSince keep the original no-backdating behaviour', () => {
+  const samples = [
+    ...samplesFor('Code', 'a.js', 2, T0),
+    { v: 1, t: T0 + 2 * STEP, app: 'Code', title: 'a.js', idle: true },
+  ]
+  const agg = aggregateSamples(samples, { sampleIntervalMs: STEP })
+  assert.equal(agg.activeMs, 10000)
+  assert.equal(agg.idleMs, 5000)
+})
+
+test('trimmed idle tails are excluded from switches, apps and focus blocks', () => {
+  const samples = [
+    ...samplesFor('Code', 'a.js', 3, T0), // t0,t1,t2
+    ...samplesFor('chrome', 'Docs', 2, T0 + 3 * STEP), // t3,t4
+    { v: 1, t: T0 + 5 * STEP, app: 'chrome', title: 'Docs', idle: true, idleSince: T0 + STEP },
+  ]
+  const agg = aggregateSamples(samples, { sampleIntervalMs: STEP })
+  // Only t0 stays active: idleSince is exactly t1, so t1 onward is idle.
+  assert.equal(agg.activeMs, 5000)
+  assert.deepEqual(agg.apps.map((a) => a.app), ['Code'])
+  assert.equal(agg.apps[0].activeMs, 5000)
+  assert.equal(agg.switches, 0)
+  assert.equal(agg.blockCount, 1)
+  assert.equal(agg.focusBlocks[0].app, 'Code')
+  assert.equal(agg.idleMs, 25000)
+  assert.equal(agg.trackedMs, 30000)
+})
+
+test('an excluded interval breaks continuity so the same app before/after is not glued together', () => {
+  // Mirrors ActivityWatch's pulsetime=0 chain break after an excluded window.
+  const samples = [
+    ...samplesFor('Code', 'a.js', 2, T0),
+    ...samplesFor('Chrome', 'Bank', 2, T0 + 2 * STEP),
+    ...samplesFor('Code', 'a.js', 2, T0 + 4 * STEP),
+  ]
+  const agg = aggregateSamples(samples, { sampleIntervalMs: STEP, settings: { excludeApps: ['chrome.exe'], excludeTitleKeywords: [] } })
+  assert.equal(agg.excludedSampleCount, 2)
+  assert.equal(agg.activeMs, 20000)
+  assert.equal(agg.apps.length, 1)
+  assert.equal(agg.apps[0].app, 'Code')
+  assert.equal(agg.switches, 0)
+  assert.equal(agg.blockCount, 2)
+  assert.equal(agg.topSegments.length, 2)
+  assert.equal(agg.focusBlocks[0].activeMs, 10000)
+  // No gap is estimated as usage: 4 samples × 5s = 20s even though the excluded visit lasted 10s.
+  assert.equal(agg.trackedMs, 20000)
+})
+
+// ---- R5: volatile title decoration normalization ----
+
+test('normalizeTitle strips unsaved bullets, unread counters and FPS numbers', () => {
+  assert.equal(normalizeTitle('● notes.md - VS Code'), 'notes.md - VS Code')
+  assert.equal(normalizeTitle('* unsaved.md - Editor'), 'unsaved.md - Editor')
+  assert.equal(normalizeTitle('(3) Gmail - Google Chrome'), 'Gmail - Google Chrome')
+  assert.equal(normalizeTitle('(12) Chat'), 'Chat')
+  assert.equal(normalizeTitle('● (2) Chat'), 'Chat')
+  assert.equal(normalizeTitle('Game - FPS: 59.2 - Cemu'), 'Game - FPS: ... - Cemu')
+  assert.equal(normalizeTitle('  a   b  '), 'a b')
+  assert.equal(normalizeTitle(''), '')
+  assert.equal(normalizeTitle('a title with *stars* inside'), 'a title with *stars* inside')
+})
+
+test('volatile title decorations no longer fragment segments, but raw samples stay untouched', () => {
+  const samples = [
+    { v: 1, t: T0, app: 'Code', title: '● a.js - VS Code', idle: false },
+    { v: 1, t: T0 + STEP, app: 'Code', title: 'a.js - VS Code', idle: false },
+    { v: 1, t: T0 + 2 * STEP, app: 'Code', title: '(2) a.js - VS Code', idle: false },
+  ]
+  const agg = aggregateSamples(samples, { sampleIntervalMs: STEP })
+  assert.equal(agg.topSegments.length, 1)
+  assert.equal(agg.topSegments[0].title, 'a.js - VS Code')
+  assert.equal(agg.topSegments[0].activeMs, 15000)
+  assert.equal(agg.topSegments[0].end, T0 + 3 * STEP)
+  assert.equal(agg.focusBlocks.length, 1)
+  assert.equal(agg.focusBlocks[0].activeMs, 15000)
+  assert.equal(agg.apps[0].titleCount, 1)
+  // raw input objects are not rewritten
+  assert.equal(samples[0].title, '● a.js - VS Code')
+  assert.equal(samples[2].title, '(2) a.js - VS Code')
 })

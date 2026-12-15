@@ -84,6 +84,14 @@ window.__ModuleLoader__.load({
     function splitLines(text) {
       return String(text || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
     }
+    function parseJsonArrayText(text, label) {
+      let value
+      try { value = JSON.parse(String(text || '[]')) } catch (e) {
+        throw new Error(label + ' JSON 解析失败：' + ((e && e.message) || e))
+      }
+      if (!Array.isArray(value)) throw new Error(label + ' 必须是 JSON 数组')
+      return value
+    }
     function pickDraft(settings) {
       const s = settings || {}
       return {
@@ -94,6 +102,10 @@ window.__ModuleLoader__.load({
         redactLocalReports: s.redactLocalReports !== false,
         excludeAppsText: (Array.isArray(s.excludeApps) ? s.excludeApps : []).join('\n'),
         excludeTitleKeywordsText: (Array.isArray(s.excludeTitleKeywords) ? s.excludeTitleKeywords : []).join('\n'),
+        aiTitleMode: s.aiTitleMode === 'none' ? 'none' : 'redacted',
+        aiExcludeUncategorized: s.aiExcludeUncategorized === true,
+        categoriesText: JSON.stringify(Array.isArray(s.categories) ? s.categories : [], null, 2),
+        privacyRulesText: JSON.stringify(Array.isArray(s.privacyRules) ? s.privacyRules : [], null, 2),
       }
     }
     function collectorStatus(ov) {
@@ -187,6 +199,27 @@ window.__ModuleLoader__.load({
       }))
     }
 
+    function CategoryRows(props) {
+      const list = (props.categories || []).slice(0, 8)
+      if (list.length === 0) return h('div', { style: S.faint }, '还没有分类统计。')
+      return h('div', { style: { display: 'flex', flexDirection: 'column', gap: 7 } }, list.map((cat) => {
+        const pct = Math.max(0, Math.min(100, Math.round((cat.share || 0) * 100)))
+        return h('div', { key: 'cat-' + cat.name, style: { display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 } },
+          h('div', { style: S.between },
+            h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }, title: cat.name },
+              cat.name,
+              cat.private ? h('span', { style: { marginLeft: 6, fontSize: 10.5, color: C.warn, border: '1px solid ' + C.border, borderRadius: 999, padding: '0 5px' } }, '私有 · 不进 AI') : null,
+              cat.uncategorized ? h('span', { style: { marginLeft: 6, fontSize: 10.5, color: C.tertiary } }, '可在设置里加规则') : null,
+            ),
+            h('span', { style: { color: C.secondary, flexShrink: 0, marginLeft: 8, fontVariantNumeric: 'tabular-nums' } }, fmtDur(cat.activeMs) + ' · ' + pct + '%'),
+          ),
+          h('div', { style: { height: 4, borderRadius: 999, background: C.border, overflow: 'hidden' } },
+            h('div', { style: { width: Math.max(2, pct) + '%', height: '100%', background: cat.private ? C.warn : C.brand, borderRadius: 999, opacity: 0.8 } }),
+          ),
+        )
+      }))
+    }
+
     function TimelineRows(props) {
       const segs = (props.segments || []).slice().sort((a, b) => a.start - b.start)
       if (segs.length === 0) return h('div', { style: S.faint }, '这一天还没有主要活动片段。')
@@ -262,6 +295,9 @@ window.__ModuleLoader__.load({
       const [draft, setDraft] = useState(null)
       const [copied, setCopied] = useState(false)
       const [detailsOpen, setDetailsOpen] = useState(false)
+      const [preview, setPreview] = useState(null)
+      const [previewLoading, setPreviewLoading] = useState(false)
+      const [previewError, setPreviewError] = useState('')
       const dateRef = useRef(null)
       const loadedOnceRef = useRef(false)
       dateRef.current = selectedDate
@@ -300,6 +336,11 @@ window.__ModuleLoader__.load({
         }, 15000)
         return () => clearInterval(t)
       }, [load, analyzing, saving])
+      const activeDateKey = data ? data.date : ''
+      useEffect(() => {
+        setPreview(null)
+        setPreviewError('')
+      }, [activeDateKey])
 
       const flash = useCallback((msg) => {
         setNotice(msg)
@@ -333,8 +374,13 @@ window.__ModuleLoader__.load({
             redactLocalReports: Boolean(draft.redactLocalReports),
             excludeApps: splitLines(draft.excludeAppsText),
             excludeTitleKeywords: splitLines(draft.excludeTitleKeywordsText),
+            categories: parseJsonArrayText(draft.categoriesText, '分类规则'),
+            privacyRules: parseJsonArrayText(draft.privacyRulesText, '隐私规则'),
+            aiTitleMode: draft.aiTitleMode,
+            aiExcludeUncategorized: Boolean(draft.aiExcludeUncategorized),
           })
           setDraft(pickDraft(res.settings))
+          setPreview(null)
           flash(res.settings.enabled ? '设置已保存，采集已开启' : '设置已保存，采集已暂停')
           await load(data ? data.date : undefined, true)
         } catch (e) {
@@ -342,6 +388,20 @@ window.__ModuleLoader__.load({
           try { await load(data ? data.date : undefined, true) } catch (ignore) { /* ignore */ }
         } finally {
           setSaving(false)
+        }
+      }
+
+      async function loadPreview() {
+        if (!data || previewLoading) return
+        setPreviewLoading(true); setPreviewError('')
+        try {
+          const res = await request('/preview?date=' + encodeURIComponent(data.date))
+          setPreview(res)
+        } catch (e) {
+          setPreview(null)
+          setPreviewError(String((e && e.message) || e))
+        } finally {
+          setPreviewLoading(false)
         }
       }
 
@@ -423,7 +483,7 @@ window.__ModuleLoader__.load({
             title: hasEnough ? '' : '这一天的活跃记录不足 1 分钟，无法分析',
           }, analyzing ? '分析中…' : reportData ? '重新分析' : '立即分析'),
         },
-          analyzing ? h('div', { style: { fontSize: 12, color: C.secondary } }, '模型正在阅读这一天的统计与脱敏标题，通常需要几十秒…') : null,
+          analyzing ? h('div', { style: { fontSize: 12, color: C.secondary } }, '模型正在阅读这一天的统计上下文（按你的隐私设置生成），通常需要几十秒…') : null,
           !analyzing && !reportData ? (
             liveError
               ? h('div', { style: Object.assign({}, S.bannerError, { display: 'flex', flexDirection: 'column', gap: 6 }) },
@@ -437,11 +497,38 @@ window.__ModuleLoader__.load({
           ) : null,
           reportData && liveError ? h('div', { style: S.bannerError }, '重新分析失败，下面是上一次的日报：' + liveError) : null,
           reportData ? h(ReportBlock, { data, detailsOpen, onToggleDetails: (e) => setDetailsOpen(Boolean(e.currentTarget && e.currentTarget.open)), onCopy: handleCopy, copied }) : null,
+          h('details', {
+            style: { borderTop: '1px solid ' + C.border, paddingTop: 8, marginTop: 2 },
+            onToggle: (e) => { if (e.currentTarget && e.currentTarget.open && !preview && !previewLoading) void loadPreview() },
+          },
+            h('summary', { style: { cursor: 'pointer', fontSize: 12, color: C.secondary } }, '查看将发送给 AI 的数据'),
+            h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 } },
+              previewLoading ? h('div', { style: S.faint }, '读取中…') : null,
+              previewError ? h('div', { style: S.bannerError }, '预览失败：' + previewError) : null,
+              preview ? h('div', null,
+                h('div', { style: S.faint }, '日期 ' + preview.date + ' · 完整提示词共 ' + preview.chars + ' 字符（与「立即分析」使用同一个构建函数，预览不会调用模型）'),
+                h('div', { style: { display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' } },
+                  h(Button, { onClick: loadPreview, style: { padding: '2px 8px', fontSize: 11.5 } }, '重新读取预览'),
+                ),
+                h('pre', { style: { whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontFamily: 'var(--dsw-font-markdown-code-font-family, ui-monospace, monospace)', fontSize: 11, lineHeight: 1.5, background: C.layer2, borderRadius: 6, padding: '8px 9px', margin: '6px 0 0', maxHeight: 260, overflowY: 'auto' } }, JSON.stringify(preview.payload, null, 2)),
+                h('details', { style: { marginTop: 4 } },
+                  h('summary', { style: { cursor: 'pointer', color: C.secondary, fontSize: 11.5 } }, '完整提示词'),
+                  h('pre', { style: { whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontFamily: 'var(--dsw-font-markdown-code-font-family, ui-monospace, monospace)', fontSize: 11, lineHeight: 1.5, background: C.layer2, borderRadius: 6, padding: '8px 9px', margin: '6px 0 0', maxHeight: 260, overflowY: 'auto' } }, preview.prompt || ''),
+                ),
+              ) : (!previewLoading && !previewError ? h('div', { style: S.faint }, '打开后自动读取；内容按当前隐私设置实时生成，不会调用模型。') : null),
+            ),
+          ),
         ),
 
         // Apps
         h(Section, { title: '应用时长排行' },
           hasEnough || (agg.apps && agg.apps.length) ? h(AppRows, { apps: agg.apps }) : h('div', { style: S.faint }, '这一天还没有应用记录。今天开启采集后，数据会出现在这里。'),
+        ),
+
+        // Categories
+        h(Section, { title: '意图分类（本机规则）' },
+          agg.categories && agg.categories.length ? h(CategoryRows, { categories: agg.categories }) : h('div', { style: S.faint }, '还没有分类统计。'),
+          agg.categories && agg.categories.length ? h('div', { style: S.faint }, '按应用名/标题匹配本机规则；私有分类不会进入 AI。规则可在下方设置里改。') : null,
         ),
 
         // Timeline
@@ -480,12 +567,36 @@ window.__ModuleLoader__.load({
               h('span', null, h('span', { style: { fontWeight: 600 } }, '本地日报也做脱敏'), h('span', { style: { color: C.secondary, display: 'block', fontSize: 11.5 } }, '日报 Markdown 也去掉 URL 参数、邮箱和长 Token。')),
             ),
             h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+              h('label', { style: { fontSize: 12, fontWeight: 600 } }, '发给 AI 的标题档位'),
+              h('select', { style: Object.assign({}, S.select, { width: '100%' }), value: draft.aiTitleMode, onChange: (e) => applyDraft({ aiTitleMode: e.target.value }) },
+                h('option', { value: 'redacted' }, '脱敏标题（默认：去 URL 参数、邮箱、长 Token）'),
+                h('option', { value: 'none' }, '仅统计：不发送任何窗口标题'),
+              ),
+            ),
+            h('label', { style: S.checkRow },
+              h('input', { type: 'checkbox', style: S.checkbox, checked: Boolean(draft.aiExcludeUncategorized), onChange: (e) => applyDraft({ aiExcludeUncategorized: e.target.checked }) }),
+              h('span', null, h('span', { style: { fontWeight: 600 } }, '未分类的活动也不进 AI'), h('span', { style: { color: C.secondary, display: 'block', fontSize: 11.5 } }, '勾选后，未命中任何分类规则的样本在送入 AI 前被剔除；本地面板仍可见。')),
+            ),
+            h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+              h('label', { style: { fontSize: 12, fontWeight: 600 } }, '分类规则（JSON 数组；name 用 > 分层，regex 忽略大小写匹配应用名或标题，priority 可省略，private: true 不进 AI）'),
+              h('textarea', { rows: 10, style: Object.assign({}, S.textarea, { fontFamily: 'var(--dsw-font-markdown-code-font-family, ui-monospace, monospace)', fontSize: 11 }), value: draft.categoriesText, spellCheck: false, onChange: (e) => applyDraft({ categoriesText: e.target.value }) }),
+              h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' } },
+                h(Button, { onClick: () => applyDraft({ categoriesText: JSON.stringify(Array.isArray(data.defaultCategories) ? data.defaultCategories : [], null, 2) }), style: { padding: '2px 8px', fontSize: 11.5 } }, '恢复内置默认分类'),
+                h('span', { style: S.faint }, '保存时校验正则；无效规则会被拒绝'),
+              ),
+            ),
+            h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
               h('label', { style: { fontSize: 12, fontWeight: 600 } }, '排除的应用（每行一个进程名，忽略大小写与 .exe；命中不写入）'),
               h('textarea', { rows: 4, style: S.textarea, value: draft.excludeAppsText, spellCheck: false, onChange: (e) => applyDraft({ excludeAppsText: e.target.value }) }),
             ),
             h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
               h('label', { style: { fontSize: 12, fontWeight: 600 } }, '排除的窗口标题关键词（每行一个，子串匹配；命中不写入）'),
               h('textarea', { rows: 3, style: S.textarea, value: draft.excludeTitleKeywordsText, spellCheck: false, onChange: (e) => applyDraft({ excludeTitleKeywordsText: e.target.value }) }),
+            ),
+            h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+              h('label', { style: { fontSize: 12, fontWeight: 600 } }, '隐私规则（JSON 数组）：{ pattern, field: "app" | "title", action: "drop" | "redact", replacement? }'),
+              h('textarea', { rows: 4, style: Object.assign({}, S.textarea, { fontFamily: 'var(--dsw-font-markdown-code-font-family, ui-monospace, monospace)', fontSize: 11 }), value: draft.privacyRulesText, spellCheck: false, onChange: (e) => applyDraft({ privacyRulesText: e.target.value }) }),
+              h('span', { style: S.faint }, 'drop = 整条不记录；redact = 把命中的字段替换为 replacement（默认「已隐藏」）并保留应用/时长。示例：[{"pattern":"银行|网银","field":"title","action":"redact","replacement":"[已隐藏]"}]。新规则对采集即时生效，也会在读聚合时重新过滤旧原始数据；磁盘上的旧 JSONL 文件要等保留期轮转或手动清理才会消失。'),
             ),
             diag.initError || diag.tickError || diag.syncError ? h('div', { style: { fontSize: 11.5, color: C.warn, wordBreak: 'break-word' } },
               [diag.initError ? '初始化：' + diag.initError : '', diag.tickError ? '调度：' + diag.tickError : '', diag.syncError ? '采集器：' + diag.syncError : ''].filter(Boolean).join('；')) : null,
@@ -496,7 +607,7 @@ window.__ModuleLoader__.load({
               settingsDirty ? h('span', { style: S.faint }, '有未保存的修改') : null,
             ),
             h('div', { style: { fontSize: 11.5, color: C.tertiary, lineHeight: 1.6 } },
-              '所有原始记录只保存在这台电脑。不截屏、不记录按键、不读取剪贴板；每次生成日报只把聚合统计和脱敏后的窗口标题交给 DSH 的模型服务。',
+              '所有原始记录只保存在这台电脑。不截屏、不记录按键、不读取剪贴板；生成日报时按上方「发给 AI 的标题档位」把聚合统计（以及脱敏标题或仅统计）交给 DSH 的模型服务；私有分类与勾选排除的未分类活动在送入 AI 前整体剔除。',
               data.dataDir ? h('div', { style: { marginTop: 3, wordBreak: 'break-all' } }, '数据目录：' + data.dataDir) : null,
             ),
           ) : h('div', { style: S.faint }, '读取中…'),

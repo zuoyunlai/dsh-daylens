@@ -8,11 +8,13 @@ import {
   listReportDates, readReport, writeReport, readAnalysisState, writeAnalysisState, cleanupRaw,
   atomicWrite, pathsOf,
 } from './lib/store.js'
-import { aggregateSamples, buildAiPayload, redactText } from './lib/aggregate.js'
+import { aggregateSamples } from './lib/aggregate.js'
+import { buildAiContext } from './lib/ai-context.js'
 import {
   buildPrompt, collectText, pickReport, renderMarkdown, redactMarkdown,
 } from './lib/analyze.js'
 import { autoAnalysisTargets } from './lib/schedule.js'
+import { retryDecision, maxRetriesFromConfig } from './lib/retry.js'
 import { dayKey, addDaysKey, isValidDate } from './lib/dates.js'
 import { createHabitApi, registerHabitRoutes, httpError } from './lib/api.js'
 import * as collectorControl from './lib/collector-control.js'
@@ -53,12 +55,18 @@ export const Config = Schema
       useDefaultExclusions: Schema.boolean().default(true).description('是否启用内置隐私排除项（常见密码管理器、InPrivate / 无痕 / Incognito 窗口）。设为 false 时只用 excludeApps / excludeTitleKeywords 里显式配置的列表。面板保存的排除名单会整体覆盖默认值。'),
       excludeApps: Schema.array(Schema.string()).default([]).description('在默认排除之外额外排除的应用（进程名，忽略大小写与 .exe 后缀）。命中的样本不会被写入。'),
       excludeTitleKeywords: Schema.array(Schema.string()).default([]).description('在默认排除之外额外排除的窗口标题关键词（子串，忽略大小写）。'),
+      privacyRules: Schema.array(Schema.object({ pattern: Schema.string(), field: Schema.string(), action: Schema.string(), replacement: Schema.string() })).default([]).description("正则隐私规则：{ pattern, field:'app'|'title', action:'drop'|'redact', replacement? }。drop 整条不写；redact 把字段替换为默认 '已隐藏' 或自定义文本并保留时长统计。采集器写入前应用，聚合读时也按当前规则重新过滤旧原始数据。"),
       rawKeepDays: Schema.number().min(0).max(365).default(14).description('原始采样保留天数；0 = 永久保留。日报不会自动删除。'),
       redactLocalReports: Schema.boolean().default(true).description('渲染后的 Markdown 日报也做一次脱敏（URL 参数、邮箱、长 Token）。'),
       redactPatterns: Schema.array(Schema.string()).default([]).description('额外的脱敏正则（全局、忽略大小写），只影响发送给模型和日报的文本，不改写原始采样。'),
+      useDefaultCategories: Schema.boolean().default(true).description('是否启用内置分类预设（工作/开发、工作/文档、沟通、浏览、娱乐）。false 时只用 categories 里配置的规则；面板保存的分类会整体覆盖。'),
+      categories: Schema.array(Schema.object({ name: Schema.string(), regex: Schema.string(), priority: Schema.number(), private: Schema.boolean() })).default([]).description('在默认分类之外追加的规则。每条 { name: "工作 > 开发", regex: "...", priority?: number, private?: boolean }；private 分类的活动不会进入 AI 上下文。'),
+      aiTitleMode: Schema.string().default('redacted').description("AI 上下文的标题档位：'redacted' = 聚合统计 + 脱敏标题（默认）；'none' = 仅统计、不发送任何标题。"),
+      aiExcludeUncategorized: Schema.boolean().default(false).description('是否把未命中任何分类的活动也排除出 AI 上下文（本地面板与原始数据仍保留）。'),
       llmProvider: Schema.string().default('').description('可选：指定 LLM provider；与 llmModel 同时填写才生效，否则跟随当前默认模型。'),
       llmModel: Schema.string().default('').description('可选：指定 LLM model；与 llmProvider 同时填写才生效。'),
-      llmTimeoutSec: Schema.number().min(15).max(600).default(150).description('单次日报生成的超时（秒）。'),
+      llmTimeoutSec: Schema.number().min(15).max(600).default(150).description('单次日报生成每次尝试的超时（秒）。'),
+      llmMaxRetries: Schema.number().min(0).max(5).default(2).description('LLM 瞬态失败（超时 / 429 / 5xx / 网络错误）的额外重试次数；4xx 与模型输出不合法不重试。'),
       dataDir: Schema.string().default('').description('数据目录；留空 = ~/.dsh/dsh-habit（或 $DSH_HABIT_DIR）。'),
     })
   : undefined
@@ -160,7 +168,7 @@ export function apply(ctx, config = {}) {
         await writeAnalysisState(dataDir, stateMap)
 
         try {
-          const payload = buildAiPayload(date, agg, settings)
+          const { payload } = buildAiContext({ samples, date, settings, fullAgg: agg })
           const prompt = buildPrompt(payload)
           let reasoningEffort
           try {
@@ -170,15 +178,30 @@ export function apply(ctx, config = {}) {
           } catch { /* model info optional */ }
 
           const timeoutMs = Math.max(15, Number(settings.llmTimeoutSec) || 150) * 1000
-          const raw = await withTimeoutAndAbort((signal) => collectText(llm.stream({
-            provider: target.provider,
-            model: target.model,
-            messages: [userMessage(prompt)],
-            temperature: 0,
-            maxTokens: 8000,
-            signal,
-            ...(reasoningEffort ? { reasoningEffort } : {}),
-          })), timeoutMs)
+          const maxRetries = maxRetriesFromConfig(settings.llmMaxRetries)
+          let raw = null
+          let lastError = null
+          for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+            try {
+              raw = await withTimeoutAndAbort((signal) => collectText(llm.stream({
+                provider: target.provider,
+                model: target.model,
+                messages: [userMessage(prompt)],
+                temperature: 0,
+                maxTokens: 8000,
+                signal,
+                ...(reasoningEffort ? { reasoningEffort } : {}),
+              })), timeoutMs)
+              lastError = null
+              break
+            } catch (error) {
+              lastError = error
+              const decision = retryDecision(error, attempt, maxRetries)
+              if (!decision.retry) throw error
+              await new Promise((resolve) => setTimeout(resolve, decision.delayMs))
+            }
+          }
+          if (!raw) throw lastError || new Error('LLM 未返回结果')
 
           const report = pickReport(raw.text, raw.reasoning)
           if (!report) {

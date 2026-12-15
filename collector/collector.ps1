@@ -4,7 +4,8 @@
 # before anything is written. The dsh-habit plugin copies this file into its data dir.
 param(
   [string]$DataDir = "",
-  [int]$MaxSamples = 0
+  [int]$MaxSamples = 0,
+  [string]$MutexName = "Local\dsh-habit-collector"
 )
 
 $ErrorActionPreference = 'Stop'
@@ -14,6 +15,8 @@ if ([string]::IsNullOrWhiteSpace($DataDir)) {
 }
 $rawDir = Join-Path $DataDir 'raw'
 $stateDir = Join-Path $DataDir 'state'
+# Default redaction text "已隐藏" as Unicode code points so this source stays ASCII-only for PowerShell 5.1.
+$privacyDefaultReplacement = ([string][char]0x5DF2) + [char]0x9690 + [char]0x85CF
 $settingsPath = Join-Path $DataDir 'settings.json'
 $beatPath = Join-Path $stateDir 'collector.json'
 $pidPath = Join-Path $stateDir 'collector.pid'
@@ -96,13 +99,45 @@ public static class HabitNative {
       return ((uint)Environment.TickCount) - info.dwTime;
     }
   }
+  public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+  [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr hWndParent, EnumWindowsProc cb, IntPtr lParam);
+  // UWP apps are drawn in a frame window owned by ApplicationFrameHost.exe; the real app owns a child window.
+  public static uint UwpChildPid(IntPtr hwnd) {
+    uint hostPid;
+    GetWindowThreadProcessId(hwnd, out hostPid);
+    uint found = 0;
+    EnumChildWindows(hwnd, delegate(IntPtr child, IntPtr lp) {
+      uint pid;
+      GetWindowThreadProcessId(child, out pid);
+      if (pid != 0 && pid != hostPid) { found = pid; return false; }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+  [DllImport("wtsapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool WTSQuerySessionInformationW(IntPtr hServer, int sessionId, int infoClass, out IntPtr ppBuffer, out uint bytesReturned);
+  [DllImport("wtsapi32.dll")] public static extern void WTSFreeMemory(IntPtr p);
+  // Returns 1 = locked, 0 = unlocked, -1 = unknown.
+  // WTSSessionInfoEx (25) level 1: DWORD Level at 0, union at offset 8 (8-byte alignment),
+  // SessionId at 8, SessionState at 12, SessionFlags at 16. Windows 10/11: 0 = locked, 1 = unlocked.
+  public static int IsSessionLocked() {
+    IntPtr buf; uint bytes;
+    if (!WTSQuerySessionInformationW(IntPtr.Zero, -1, 25, out buf, out bytes) || buf == IntPtr.Zero) return -1;
+    try {
+      if (bytes < 20) return -1;
+      if (Marshal.ReadInt32(buf, 0) != 1) return -1;
+      int flags = Marshal.ReadInt32(buf, 16);
+      if (flags == 0) return 1;
+      if (flags == 1) return 0;
+      return -1;
+    } finally { WTSFreeMemory(buf); }
+  }
 }
 '@
 
 try { Add-Type -TypeDefinition $nativeSource -Language CSharp | Out-Null } catch { }
 
 $myPid = $PID
-$mutex = New-Object System.Threading.Mutex($false, 'Local\dsh-habit-collector')
+$mutex = New-Object System.Threading.Mutex($false, $MutexName)
 $acquired = $false
 try {
   try { $acquired = $mutex.WaitOne(0, $false) }
@@ -113,6 +148,7 @@ try {
   [System.IO.File]::WriteAllText($pidPath, [string]$myPid, $utf8)
   $procCache = @{}
   $sampleCount = 0
+  $idleSince = $null
   $lastErr = ''
 
   try {
@@ -131,6 +167,7 @@ try {
       $idleSec = 300
       $excludeApps = @()
       $excludeKws = @()
+      $privacyRules = @()
       if ($null -ne $settings) {
         try { $v = [int]$settings.sampleIntervalMs; if ($v -ge 1000 -and $v -le 60000) { $sampleMs = $v } } catch { }
         try { $v = [int]$settings.idleThresholdSec; if ($v -ge 30 -and $v -le 7200) { $idleSec = $v } } catch { }
@@ -142,6 +179,24 @@ try {
         if ($null -ne $settings.excludeTitleKeywords) {
           foreach ($k in @($settings.excludeTitleKeywords)) {
             if ($null -ne $k) { $n = ([string]$k).Trim().ToLowerInvariant(); if ($n) { $excludeKws += $n } }
+          }
+        }
+        if ($null -ne $settings.privacyRules) {
+          foreach ($rule in @($settings.privacyRules)) {
+            if ($null -eq $rule) { continue }
+            $pattern = ''
+            try { $pattern = [string]$rule.pattern } catch { $pattern = '' }
+            if (-not $pattern) { continue }
+            $rx = $null
+            try { $rx = New-Object System.Text.RegularExpressions.Regex($pattern, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase) } catch { $rx = $null }
+            if ($null -eq $rx) { continue }
+            $field = 'title'
+            try { if ([string]$rule.field -eq 'app') { $field = 'app' } } catch { }
+            $action = 'redact'
+            try { if ([string]$rule.action -eq 'drop') { $action = 'drop' } } catch { }
+            $replacement = $privacyDefaultReplacement
+            try { if ($null -ne $rule.replacement -and ([string]$rule.replacement).Length -gt 0) { $replacement = [string]$rule.replacement } } catch { }
+            $privacyRules += New-Object psobject -Property @{ regex = $rx; field = $field; action = $action; replacement = $replacement }
           }
         }
       }
@@ -167,7 +222,23 @@ try {
           if ($procCache.Count -gt 500) { $procCache.Clear() }
           $procCache[$procId] = $app
         }
-      } else { $app = 'Desktop' }
+        # UWP apps are drawn in a frame window owned by ApplicationFrameHost.exe; report the hosted app instead,
+        # keeping the host name if the child lookup fails (ActivityWatch aw-watcher-window windows.py/lib.py).
+        if ($app -ieq 'ApplicationFrameHost' -and $hwnd -ne [System.IntPtr]::Zero) {
+          $uwpPid = 0
+          try { $uwpPid = [int][HabitNative]::UwpChildPid($hwnd) } catch { $uwpPid = 0 }
+          if ($uwpPid -gt 0) {
+            $uwpName = ''
+            if ($procCache.ContainsKey($uwpPid)) { $uwpName = $procCache[$uwpPid] }
+            else {
+              try { $uwpName = [HabitNative]::ProcessName([uint32]$uwpPid) } catch { $uwpName = '' }
+              if (-not $uwpName) { try { $uwpName = (Get-Process -Id $uwpPid -ErrorAction Stop).ProcessName } catch { $uwpName = '' } }
+              if ($uwpName) { if ($procCache.Count -gt 500) { $procCache.Clear() }; $procCache[$uwpPid] = $uwpName }
+            }
+            if ($uwpName -and ($uwpName -ine 'ApplicationFrameHost')) { $app = $uwpName }
+          }
+        }
+      } else { $app = '' }
 
       $skipped = $false
       $appKey = $app.Trim().ToLowerInvariant()
@@ -178,13 +249,47 @@ try {
         foreach ($kw in $excludeKws) { if ($titleLower.IndexOf($kw, [System.StringComparison]::Ordinal) -ge 0) { $skipped = $true; break } }
       }
 
+      # Regex privacy rules (ActivityWatch-style watcher-side filter): drop the sample, or redact the matched field.
+      if (-not $skipped -and $privacyRules.Count -gt 0) {
+        foreach ($rule in $privacyRules) {
+          $val = $title
+          if ($rule.field -eq 'app') { $val = $app }
+          if ($val -and $rule.regex.IsMatch($val)) {
+            if ($rule.action -eq 'drop') { $skipped = $true; break }
+            if ($rule.field -eq 'app') { $app = $rule.replacement } else { $title = $rule.replacement }
+          }
+        }
+      }
+
       $nowMs = Get-NowMs
-      if (-not $skipped) {
-        $isIdle = $false
-        try { $isIdle = ([HabitNative]::IdleMs() -ge ($idleSec * 1000)) } catch { $isIdle = $false }
+      $idleMs = 0
+      try { $idleMs = [double][HabitNative]::IdleMs() } catch { $idleMs = 0 }
+      $lockedState = -1
+      try { $lockedState = [int][HabitNative]::IsSessionLocked() } catch { $lockedState = -1 }
+      $locked = ($lockedState -eq 1)
+      $idleByTime = ($idleMs -ge ([double]$idleSec * 1000))
+
+      # No foreground window on an unlocked session = secure desktop / transition (UAC, logon, desktop switch).
+      # Skip the poll like AW's window watcher; when locked we still write an idle sample so AFK is recorded immediately.
+      $skipNoWindow = ($hwnd -eq [System.IntPtr]::Zero -and -not $locked)
+
+      $isIdle = $locked -or $idleByTime
+      if ($isIdle) {
+        if ($null -eq $idleSince) {
+          # Idle-triggered AFK starts at the last input; lock-triggered AFK starts at lock detection (AW aw-watcher-afk).
+          if ($locked -and -not $idleByTime) { $idleSince = [int64]$nowMs }
+          else { $idleSince = [int64]($nowMs - $idleMs) }
+        }
+      } else {
+        $idleSince = $null
+      }
+
+      if (-not $skipped -and -not $skipNoWindow) {
         $idleText = 'false'
         if ($isIdle) { $idleText = 'true' }
-        $line = '{"v":1,"t":' + $nowMs + ',"app":' + (ConvertTo-HabitJson $app) + ',"title":' + (ConvertTo-HabitJson $title) + ',"idle":' + $idleText + '}'
+        $line = '{"v":1,"t":' + $nowMs + ',"app":' + (ConvertTo-HabitJson $app) + ',"title":' + (ConvertTo-HabitJson $title) + ',"idle":' + $idleText
+        if ($isIdle -and $null -ne $idleSince) { $line = $line + ',"idleSince":' + [int64]$idleSince }
+        $line = $line + '}'
         $dayFile = Join-Path $rawDir ((Get-Date).ToString('yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture) + '.jsonl')
         [System.IO.File]::AppendAllText($dayFile, $line + "`n", $utf8)
       }
