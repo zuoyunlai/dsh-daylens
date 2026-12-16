@@ -76,6 +76,10 @@ test('buildPortrait(week): totals, focus, rhythm, night usage, categories/apps a
   assert.equal(p.rhythm.lateNightDays, 1)
   assert.equal(p.rhythm.weekdayActiveMs, 3 * H)
   assert.equal(p.rhythm.weekendActiveMs, 0)
+  // local-only weekday × hour matrix (Monday-first): Tuesday 09:00 = 1h, Wednesday 09:00 = 30m
+  assert.equal(p.rhythm.hourByWeekday.length, 7)
+  assert.equal(p.rhythm.hourByWeekday[1][9], 1 * H)
+  assert.equal(p.rhythm.hourByWeekday[2][9], 30 * M)
   // apps: Code 2h, WeChat 1h; OldApp is outside the 7-day window
   assert.deepEqual(p.apps.map((a) => [a.app, a.activeMs]), [['Code', 2 * H], ['WeChat', 1 * H]])
   assert.equal(p.apps[0].share, 0.667)
@@ -140,6 +144,7 @@ test('buildAiPortrait excludes private categories/apps and handles old snapshots
   assert.equal(ai.coverage.daysWithData, 1)
   assert.equal(ai.coverage.hourlyDays, 1)
   assert.equal(ai.coverage.appsDays, 1)
+  assert.equal(ai.rhythm.hourByWeekday, undefined) // local-only detail is not in the AI-safe portrait
   assert.deepEqual(ai.apps.map((a) => a.app), ['Code'])
   assert.ok(!ai.categories.some((c) => c.name === '私有 > 网银'))
   const aiJson = JSON.stringify(ai)
