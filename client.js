@@ -298,6 +298,7 @@ window.__ModuleLoader__.load({
       '.dsh-h-tab.is-active .dsh-h-tab-badge{background:rgba(255,255,255,.25)}',
       '.dsh-h-view{display:flex;flex-direction:column;gap:0;min-width:0;margin-top:2px}',
       '.dsh-h-view>*{flex-shrink:0}',
+      '.dsh-h-view>.dsh-h-card{margin-top:14px}',
       '.dsh-h-card{border:1px solid var(--dsh-h-border);border-radius:12px;padding:12px;min-width:0;background:var(--dsh-h-panel);background:color-mix(in srgb,var(--dsh-h-sunken) 42%,var(--dsh-h-panel))}',
       /* charts: rhythm + week */
       '.dsh-h-viz{display:flex;flex-direction:column;gap:8px;min-width:0}',
