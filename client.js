@@ -143,6 +143,8 @@ window.__ModuleLoader__.load({
       '.dsh-h-expcard-item{display:flex;flex-direction:column;gap:5px}',
       '.dsh-h-expcard-text{font-size:13px;line-height:1.6;overflow-wrap:anywhere}',
   /* self portrait */
+  '.dsh-h-portrait{display:flex;flex-direction:column;gap:10px;min-width:0}',
+  '.dsh-h-portrait > .dsh-h-empty{flex:none}',
   '.dsh-h-rhythm{display:flex;align-items:flex-end;gap:2px;height:58px;margin-top:4px}',
   '.dsh-h-rhythm-col{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px}',
   '.dsh-h-rhythm-track{width:100%;flex:1;min-height:0;display:flex;align-items:flex-end;background:var(--dsh-h-sunken);border-radius:2px;overflow:hidden}',
