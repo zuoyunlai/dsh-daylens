@@ -16,6 +16,9 @@ import { buildPrompt, collectText, pickReport } from '../lib/analyze.js'
 import { buildPortraitNarrativePrompt, writePortraitNarrative, readPortraitNarrative } from '../lib/portrait-narrative.js'
 import { isRetryableLlmError } from '../lib/retry.js'
 import { buildWeeklySummary } from '../lib/weekly.js'
+import { isSafeRegexPattern } from '../lib/regex-safety.js'
+import { sanitizePrivacyRules } from '../lib/privacy.js'
+import { buildPortrait } from '../lib/portrait.js'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const STEP = 5000
@@ -198,6 +201,26 @@ test('audit P2-14: clearDerivedData removes derived files but keeps raw and sett
     await assert.rejects(() => fs.stat(path.join(p.reportsDir, '2026-12-16.json')))
     await assert.rejects(() => fs.stat(p.dailyStatsFile))
   } finally { await fs.rm(dir, { recursive: true, force: true }) }
+})
+
+test('audit P3: unsafe user regex shapes are rejected; hourly buckets split spans at :00; AI snapshots keep idle/tracked', () => {
+  assert.equal(isSafeRegexPattern('银行|网银'), true)
+  assert.equal(isSafeRegexPattern('(a+)+$'), false)
+  assert.equal(isSafeRegexPattern('(x|x|xx)+'), false)
+  const bad = sanitizePrivacyRules([{ pattern: '(a+)+$', field: 'title', action: 'drop' }])
+  assert.equal(bad.ok, false)
+  assert.ok(bad.errors.some((s) => s.includes('复杂')))
+  const t = new Date(2026, 11, 16, 9, 59, 58).getTime()
+  const settings = defaultsFromConfig({ useDefaultCategories: false, categories: [], sampleIntervalMs: STEP })
+  const agg = aggregateSamples([{ v: 1, t, app: 'Code', title: 'main.js', idle: false }], { date: '2026-12-16', settings, sampleIntervalMs: STEP })
+  assert.equal(agg.activeMs, 5000)
+  assert.equal(agg.hourly[9].activeMs, 2000)
+  assert.equal(agg.hourly[10].activeMs, 3000)
+  // AI-safe portrait carries snapshot idle/tracked minutes when present (legacy snapshots fall back to 0).
+  const days = { '2026-12-16': { v: 1, date: '2026-12-16', updatedAt: 1, activeMs: 60000, idleMs: 120000, trackedMs: 180000, switches: 1, averageBlockMs: 60000, medianBlockMs: 60000, longestFocusMs: 60000, hourlyActiveMs: [], apps: [], categories: [], ai: { activeMinutes: 1, idleMinutes: 2, trackedMinutes: 3, appSwitchCount: 1, averageFocusBlockMinutes: 1, medianFocusBlockMinutes: 1, longestFocusBlockMinutes: 1, hourlyActiveMinutes: [], hourlySwitches: [], apps: [], categories: [], projects: [] } } }
+  const p = buildPortrait({ days, endDate: '2026-12-16', window: 'week' })
+  assert.equal(p.totals.idleMs, 120000)
+  assert.equal(p.totals.trackedMs, 180000)
 })
 
 test('audit P1-6/P1-7: package manifest keeps private docs out of npm pack and discloses both LLM egress paths', async () => {

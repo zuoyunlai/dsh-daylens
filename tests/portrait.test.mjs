@@ -209,10 +209,14 @@ test('portrait API: ensureDailyStats + weekly/month windows + validation, and le
     assert.equal(res.coverage.appsDays, 2)
     assert.ok(res.apps.some((a) => a.app === 'BankApp'))
     assert.ok(res.categories.some((c) => c.name === '私有 > 网银'))
-    const refreshed = await readDailyStats(dir)
-    assert.ok(Array.isArray(refreshed.days[yesterday].ai.hourlyActiveMinutes), 'legacy snapshot refreshed with AI-safe detail from raw')
-    assert.ok(refreshed.days[yesterday].ai.apps.some((a) => a.app === 'Code'))
-    assert.ok(!refreshed.days[yesterday].ai.apps.some((a) => a.app === 'BankApp'))
+    // GET /portrait is read-only (persist:false); the background tick's ensureDailyStats persists
+    // the refreshed legacy snapshot. Verify the same recompute path writes AI-safe detail.
+    const refreshedStore = await ensureDailyStats(dir, defaultsFromConfig(config), { today, now: Date.now() })
+    assert.ok(Array.isArray(refreshedStore.days[yesterday].ai.hourlyActiveMinutes), 'legacy snapshot refreshed with AI-safe detail from raw')
+    assert.ok(refreshedStore.days[yesterday].ai.apps.some((a) => a.app === 'Code'))
+    assert.ok(!refreshedStore.days[yesterday].ai.apps.some((a) => a.app === 'BankApp'))
+    const refreshedFile = await readDailyStats(dir)
+    assert.ok(refreshedFile.days[yesterday].ai && refreshedFile.days[yesterday].ai.apps.some((a) => a.app === 'Code'))
 
     const month = await api.portrait({ end: today, window: 'month' })
     assert.equal(month.windowDays, 28)

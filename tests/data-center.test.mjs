@@ -8,6 +8,7 @@ import {
   storageUsage, clearRawData, readOverrides, writeReport, listRawDates,
 } from '../lib/store.js'
 import { createHabitApi } from '../lib/api.js'
+import { ensureDailyStats } from '../lib/snapshots.js'
 import { dayKey, addDaysKey } from '../lib/dates.js'
 
 const STEP = 5000
@@ -88,6 +89,8 @@ test('data center API: overview storage, pause blocks test reminder, clear raw k
     const api = createHabitApi({ dataDir: dir, getConfig: () => config, runAnalysis: async () => null, reconcile: async () => ({ ok: true }), runtime })
 
     const ov = await api.overview(today)
+    // GET overview is read-only now; the background tick persists the refreshed snapshot.
+    await ensureDailyStats(dir, defaultsFromConfig(config), { today, now: Date.now() })
     assert.equal(ov.storage.rawFiles, 1)
     assert.equal(ov.storage.reportFiles, 2)
     assert.ok(ov.storage.snapshotDays >= 1)

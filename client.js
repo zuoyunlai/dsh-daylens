@@ -1118,6 +1118,55 @@ window.__ModuleLoader__.load({
       }, [])
       return ref
     }
+    // Common backend errors are Chinese-only; localize the frequent ones in the English UI.
+    // (Less common validation messages are still passed through verbatim.)
+    function localizeServerError(message) {
+      const s = String(message ?? '')
+      if (I18N.lang !== 'en' || !s) return s
+      const exact = {
+        '日期格式应为 YYYY-MM-DD': 'Date must be YYYY-MM-DD',
+        "window 只能是 'week' 或 'month'": "window must be 'week' or 'month'",
+        '这一天的活跃记录不足 1 分钟，暂时没有可分析的数据': 'Less than 1 minute of activity recorded for this day; not enough to analyze yet',
+        '这一天的活跃记录不足 1 分钟，无法分析': 'Less than 1 minute of activity recorded for this day; cannot analyze',
+        '这一天的分析正在进行中，请稍候': 'Analysis for this day is already running; please wait',
+        '画像叙述正在生成中，请稍候': 'Portrait narrative is already generating; please wait',
+        '没有可用模型（解析不到当前模型选择）': 'No model available (cannot resolve the current model selection)',
+        '宿主 llm 服务不可用，无法生成日报': 'Host llm service is unavailable; cannot generate the report',
+        '宿主 llm 服务不可用，无法生成画像叙述': 'Host llm service is unavailable; cannot generate the portrait narrative',
+        '宿主未提供画像叙述服务，无法生成': 'Host does not provide a portrait narrative service',
+        '所选区间没有可用的每日快照数据，无法生成画像叙述': 'No usable daily snapshot data in this range; cannot generate a portrait narrative',
+        '采集已暂停，无法发送测试提醒': 'Collection is paused; cannot send a test reminder',
+        '采集临时暂停中，无法发送测试提醒': 'Collection is temporarily paused; cannot send a test reminder',
+        '提醒只支持 Windows 桌面端': 'Reminders are only supported on Windows desktop',
+        '采集器未运行，无法发送测试提醒': 'Collector is not running; cannot send a test reminder',
+        '这一天的活跃记录不足 1 分钟': 'Less than 1 minute of activity recorded for this day',
+        '模型未返回有效的画像叙述': 'The model returned no valid portrait narrative',
+        '模型未返回画像叙述': 'The model returned no portrait narrative',
+        '模型输出过长，已中止收集': 'Model output was too long; collection was aborted',
+        '请求体过大': 'Request body too large',
+        '请求体不是 JSON 对象': 'Request body must be a JSON object',
+        '请求体 JSON 无效': 'Invalid JSON request body',
+        '未知的时镜接口': 'Unknown DayLens endpoint',
+      }
+      if (exact[s]) return exact[s]
+      const prefixes = [
+        ['模型调用超时（', 'Model call timed out ('], ['模型调用失败：', 'Model call failed: '],
+        ['模型输出不是有效的日报 JSON', 'Model output is not valid report JSON'],
+        ['分类规则无效：', 'Invalid category rules: '], ['隐私规则无效：', 'Invalid privacy rules: '],
+        ['项目规则无效：', 'Invalid project rules: '], ['应用别名无效：', 'Invalid app alias: '],
+        ['生成画像叙述失败：', 'Failed to generate portrait narrative: '],
+        ['无法启动采集器：', 'Failed to start collector: '], ['无法停止采集器：', 'Failed to stop collector: '],
+        ['未知设置项：', 'Unknown setting: '], ['搜索词最多 80 个字符', 'Search query must be at most 80 characters'],
+        ["scope 只能是 'today' 或 'all'", "scope must be 'today' or 'all'"],
+        ["scope 只能是 'all' | 'reports' | 'snapshots' | 'narratives' | 'calibration' | 'experiments'", 'invalid derived-data scope'],
+        ['采集器同步失败：', 'Collector sync failed: '],
+      ]
+      for (const [from, to] of prefixes) {
+        if (s.startsWith(from)) return to + s.slice(from.length).replace(/ 秒）$/, ' s)')
+      }
+      return s
+    }
+
     async function request(path, options) {
       const opts = Object.assign({ cache: 'no-store' }, options || {})
       const long = opts.long === true
@@ -1165,7 +1214,7 @@ window.__ModuleLoader__.load({
           body = null
         }
         if (!response.ok || (body && body.ok === false)) {
-          throw new Error((body && body.error) || ('HTTP ' + response.status))
+          throw new Error(localizeServerError((body && body.error) || ('HTTP ' + response.status)))
         }
         return body
       } finally {
@@ -2010,32 +2059,10 @@ window.__ModuleLoader__.load({
     }
 
     function BaselineCompareChart(props) {
-      const [data, setData] = React.useState(null)
-      const [loading, setLoading] = React.useState(true)
-      const [error, setError] = React.useState('')
-      const [retry, setRetry] = React.useState(0)
-      const lastDateRef = React.useRef(props.date)
-      useEffect(() => {
-        let alive = true
-        const dateChanged = lastDateRef.current !== props.date
-        lastDateRef.current = props.date
-        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
-        setLoading(true); setError('')
-        if (dateChanged) setData(null)
-        request('/preview?date=' + encodeURIComponent(props.date), controller ? { signal: controller.signal } : undefined)
-          .then((res) => {
-            if (!alive) return
-            if (res && res.date && res.date !== props.date) return
-            setData(res)
-          })
-          .catch((e) => {
-            if (!alive || isAbortError(e)) return
-            setError(String((e && e.message) || e))
-            setData(null)
-          })
-          .finally(() => { if (alive) setLoading(false) })
-        return () => { alive = false; if (controller) { try { controller.abort() } catch (e) { /* ignore */ } } }
-      }, [props.date, retry, props.refreshRev])
+      // Shares Panel's single /preview response with PreviewPanel (no duplicate aggregation/prompt build).
+      const data = props.preview
+      const loading = Boolean(props.previewLoading)
+      const error = props.previewError || ''
       const freshData = data && (!data.date || data.date === props.date) ? data : null
       const p = freshData && freshData.payload ? freshData.payload : null
       const b = p && p.baseline ? p.baseline : null
@@ -2043,7 +2070,7 @@ window.__ModuleLoader__.load({
       if ((loading || waitingForDate) && !p) return h(Section, { title: tr('与 AI 基线对比'), meta: tr('AI 可见口径 · 不调用模型') }, h('div', { className: 'dsh-h-faint' }, tr('读取 AI 可见基线…')))
       if (error && !p) return h(Section, { title: tr('与 AI 基线对比'), meta: tr('AI 可见口径 · 不调用模型') },
         h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, tr('基线暂不可用：') + error),
-        h('div', { className: 'dsh-h-actions' }, h(Button, { variant: 'quiet', onClick: () => setRetry((k) => k + 1) }, tr('重试读取基线'))),
+        h('div', { className: 'dsh-h-actions' }, h(Button, { variant: 'quiet', onClick: () => { if (typeof props.onReload === 'function') props.onReload() } }, tr('重试读取基线'))),
       )
       if (!b || !(Number(b.daysWithData) > 0)) return h(Section, { title: tr('与 AI 基线对比'), meta: tr('AI 可见口径 · 不调用模型') }, h('div', { className: 'dsh-h-faint' }, tr('过去 7 天还没有 AI 可见的基线数据。')))
       const fmtMin = (v) => (v === null || v === undefined ? '—' : fmtDur(Number(v) * 60000))
@@ -3247,6 +3274,7 @@ window.__ModuleLoader__.load({
           setDraft(pickDraft(res.settings))
           cancelPreviewRequest()
           setPreview(null)
+          setPreviewError('')
           setSettingsRev((k) => k + 1)
           flash(res.settings.enabled ? tr('设置已保存，采集已开启') : tr('设置已保存，采集已暂停'))
           await load(dateRef.current || (data && data.date) || undefined)
@@ -3458,6 +3486,15 @@ window.__ModuleLoader__.load({
         }
       }
 
+      // The AI view's baseline chart and the privacy preview share one `/preview` payload:
+      // once AI is visited, load it once; date changes / settings saves clear it and re-trigger.
+      useEffect(() => {
+        if (!visitedViews.ai || !data) return undefined
+        if (preview || previewLoading || previewError) return undefined
+        void loadPreview()
+        return undefined
+      }, [visitedViews.ai, data && data.date, preview, previewLoading, previewError])
+
       async function handleCopy() {
         try {
           const md = data && data.report && data.report.markdown
@@ -3623,7 +3660,7 @@ window.__ModuleLoader__.load({
             onAdoptExperiment: handleAdoptExperiment, experimentBusy,
             preview, previewLoading, previewError, onOpenPreview: loadPreview, onReloadPreview: loadPreview,
           }),
-          h(MemoBaselineCompareChart, { date: effectiveDate, refreshRev, lang: I18N.lang }),
+          h(MemoBaselineCompareChart, { date: effectiveDate, preview, previewLoading, previewError, onReload: loadPreview, refreshRev, lang: I18N.lang }),
           diag.modelTarget === null && !reportData ? h('div', { className: 'dsh-h-viz-foot' }, tr('提示：生成日报需要先在 DSH 里选择可用的模型。')) : null,
         ) : null,
 
