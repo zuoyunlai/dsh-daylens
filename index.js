@@ -75,7 +75,7 @@ export const Config = Schema
       reportNotifyEnabled: Schema.boolean().default(false).description('每天自动生成的日报完成后，发一条 Windows 通知（手动分析不通知）。'),
       pauseUntil: Schema.number().default(0).description('临时暂停采集的截止毫秒时间戳；0=未暂停。暂停期间采集器继续心跳但不写 raw、不发自提醒，到点自动恢复（不停止采集器、不移除自启）。'),
       appAliases: Schema.array(Schema.object({ from: Schema.string(), to: Schema.string() })).default([]).description('应用别名：把多个进程入口合并为一个显示名（{from,to}；from 忽略大小写与 .exe）。在排除/隐私规则之后应用，影响聚合、分类、周报与 AI 可见应用统计，不改 raw。'),
-      agentToolsEnabled: Schema.boolean().default(false).description('是否允许 DSH 助手通过只读工具 habit_read 读取电脑习惯数据（day 与 AI 日报同源、已应用隐私过滤；week 仅数值）。默认关闭；面板「AI 与隐私」也可切换。'),
+      agentToolsEnabled: Schema.boolean().default(false).description('是否允许 DSH 助手通过只读工具 habit_read 读取时镜数据（day 与 AI 日报同源、已应用隐私过滤；week 仅数值）。默认关闭；面板「AI 与隐私」也可切换。'),
       rawKeepDays: Schema.number().min(0).max(365).default(14).description('原始采样保留天数；0 = 永久保留。日报不会自动删除。'),
       redactLocalReports: Schema.boolean().default(true).description('渲染后的 Markdown 日报也做一次脱敏（URL 参数、邮箱、长 Token）。'),
       redactPatterns: Schema.array(Schema.string()).default([]).description('额外的脱敏正则（全局、忽略大小写），只影响发送给模型和日报的文本，不改写原始采样。'),

@@ -90,7 +90,7 @@ test('renderMarkdown includes the report, evidence and data overview', () => {
   }
   const meta = { generatedAt: new Date(2026, 11, 16, 22, 0, 0).getTime(), model: 'p/m' }
   const md = renderMarkdown('2026-12-16', VALID, meta, payload)
-  assert.ok(md.startsWith('# 电脑习惯日报 · 2026-12-16'))
+  assert.ok(md.startsWith('# 时镜日报 · 2026-12-16'))
   assert.ok(md.includes(VALID.summary))
   assert.ok(md.includes('1. 把聊天集中在整点'))
   assert.ok(md.includes('证据：今天 3 次切到 Chat，共 25 分钟'))

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Computer habits",
-    "description": "Records foreground-window usage locally (app, window title, duration, idle) and generates a daily AI report with 3–5 actionable suggestions from aggregated stats and redacted titles. The right-sidebar Computer habits panel shows history, runs the analysis now, pauses collection and edits exclusions. Excluded apps/titles are never written; no screenshots, keystrokes or clipboard. The background collector requires Windows and registers a per-user logon autostart entry."
+    "title": "DayLens",
+    "description": "DayLens — a mirror for your computer time. Records foreground-window usage locally (app, window title, duration, idle) and generates a daily AI report with 3–5 actionable suggestions from aggregated stats and redacted titles. The right-sidebar DayLens panel shows history, behavior portrait, experiments and weekly self-review, runs analysis now, pauses collection and edits exclusions. Excluded apps/titles are never written; no screenshots, keystrokes or clipboard. The background collector requires Windows and registers a per-user logon autostart entry."
   }
 }

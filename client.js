@@ -1,4 +1,4 @@
-/* dsh-habit Client half: right-sidebar "电脑习惯" panel. No build step; loaded by the DSH client module loader. */
+/* dsh-habit Client half: right-sidebar "时镜 / DayLens" panel. No build step; loaded by the DSH client module loader. */
 window.__ModuleLoader__.load({
   id: 'dsh-habit',
   factory(require) {
@@ -44,7 +44,7 @@ window.__ModuleLoader__.load({
       "采集器未运行": "Collector not running",
       "采集器启动中": "Collector starting",
       "开机自启已关闭": "Autostart off",
-      "电脑习惯": "Computer habits",
+      "时镜": "DayLens",
       "刷新": "Refresh",
       "刷新数据": "Refresh data",
       "日期切换": "Change date",
@@ -464,7 +464,7 @@ window.__ModuleLoader__.load({
       "采集临时暂停至 ": "Collection temporarily paused until ",
       "（不写原始记录、自动提醒暂停；到时自动恢复）": " (no raw writes or automatic reminders; resumes automatically)",
       "刷新失败：": "Refresh failed: ",
-      "电脑习惯视图切换": "Computer habits view switcher",
+      "时镜视图切换": "DayLens view switcher",
       "今日节律图：每小时活跃、空闲与切换": "Today's rhythm chart: hourly active, idle and switches",
       "柱高 = 记录到的活跃 + 空闲时长（空白 = 无记录，不估算）；夜间列有浅底色；悬停/聚焦/点按柱子查看每小时明细。": "Bar height = recorded active + idle time (blank = no records, not estimated); night columns have a subtle background; hover/focus/click a bar for hourly details.",
       "搜索活动": "Search activity",
@@ -480,7 +480,7 @@ window.__ModuleLoader__.load({
       "）的应用名或窗口标题；只在本地匹配，不调用 AI，结果不会写盘。": ") by app name or window title; matched locally only, no AI call, results are not written to disk.",
       "提示：生成日报需要先在 DSH 里选择可用的模型。": "Tip: select an available model in DSH before generating a report.",
       "采集器同步失败：": "Collector sync failed: ",
-      "电脑习惯面板出错：": "Computer habits panel error: ",
+      "时镜面板出错：": "DayLens panel error: ",
       " 小时": " h",
       "开机自启已开启": "Autostart on",
       "这个区间还没有小时明细": "No hourly detail for this range yet",
@@ -1296,7 +1296,7 @@ window.__ModuleLoader__.load({
       return h('header', { className: 'dsh-h-header' },
         h('div', { className: 'dsh-h-brand' },
           h('span', { className: 'dsh-h-mark' }, h(HabitIcon, { size: 17 })),
-          h('h2', { className: 'dsh-h-title' }, tr('电脑习惯')),
+          h('h2', { className: 'dsh-h-title' }, tr('时镜')),
         ),
         h('div', { className: 'dsh-h-head-actions' },
           h('span', { className: 'dsh-h-pill', 'data-tone': status.tone },
@@ -3000,7 +3000,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dsh-h-header' },
             h('div', { className: 'dsh-h-brand' },
               h('span', { className: 'dsh-h-mark' }, h(HabitIcon, { size: 17 })),
-              h('h2', { className: 'dsh-h-title' }, tr('电脑习惯')),
+              h('h2', { className: 'dsh-h-title' }, tr('时镜')),
             ),
           ),
           loadError
@@ -3049,7 +3049,7 @@ window.__ModuleLoader__.load({
           loadError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', role: 'alert', style: { marginTop: 10 } }, tr('刷新失败：') + loadError) : null,
           actionError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', role: 'alert', style: { marginTop: 10 } }, actionError) : null,
           notice ? h('div', { className: 'dsh-h-banner', role: 'status', 'aria-live': 'polite', style: { marginTop: 10 } }, notice) : null,
-          h('div', { className: 'dsh-h-tabs', role: 'group', 'aria-label': tr('电脑习惯视图切换') }, tabs.map((t) => h('button', {
+          h('div', { className: 'dsh-h-tabs', role: 'group', 'aria-label': tr('时镜视图切换') }, tabs.map((t) => h('button', {
             key: 'tab-' + t.key, type: 'button', className: 'dsh-h-tab' + (view === t.key ? ' is-active' : ''),
             'aria-pressed': view === t.key ? 'true' : 'false', onClick: () => switchView(t.key),
           }, h('span', null, t.label), t.badge ? h('span', { className: 'dsh-h-tab-badge' }, t.badge) : null))),
@@ -3150,7 +3150,7 @@ window.__ModuleLoader__.load({
         if (this.state.error) {
           return h('div', { className: ROOT_CLASS },
             h('div', { className: 'dsh-h-banner', 'data-tone': 'error' },
-              tr('电脑习惯面板出错：') + String((this.state.error && this.state.error.message) || this.state.error),
+              tr('时镜面板出错：') + String((this.state.error && this.state.error.message) || this.state.error),
             ),
             h('div', { className: 'dsh-h-actions', style: { marginTop: 10 } },
               h('button', { type: 'button', className: 'dsh-h-btn', onClick: () => this.setState({ error: null }) }, tr('重试')),
@@ -3162,7 +3162,7 @@ window.__ModuleLoader__.load({
     }
 
     const Body = () => { useLang(); return h(Boundary, null, h(Panel)) }
-    const TabTitle = () => { useLang(); return h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 6 } }, h(HabitIcon, { size: 16 }), h('span', { style: { fontSize: 12 } }, tr('电脑习惯'))) }
+    const TabTitle = () => { useLang(); return h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 6 } }, h(HabitIcon, { size: 16 }), h('span', { style: { fontSize: 12 } }, tr('时镜'))) }
     const TAB_ID = 'dsh-habit'
 
     return {
@@ -3194,8 +3194,8 @@ window.__ModuleLoader__.load({
               kind: TAB_ID,
               keepMounted: true,
               priority: 'extension',
-              title: () => tr('电脑习惯'),
-              guide: [{ id: TAB_ID, order: 61, title: () => tr('电脑习惯'), icon: HabitIcon }],
+              title: () => tr('时镜'),
+              guide: [{ id: TAB_ID, order: 61, title: () => tr('时镜'), icon: HabitIcon }],
             }))
           } catch (error) {
             try { console.warn('[dsh-habit] tab registration failed:', (error && error.message) || error) } catch (ignore) { /* ignore */ }
