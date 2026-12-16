@@ -313,7 +313,7 @@ try {
             try { $pattern = [string]$rule.pattern } catch { $pattern = '' }
             if (-not $pattern) { continue }
             $rx = $null
-            try { $rx = New-Object System.Text.RegularExpressions.Regex($pattern, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase) } catch { $rx = $null }
+            try { $rx = New-Object System.Text.RegularExpressions.Regex($pattern, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase, [TimeSpan]::FromMilliseconds(200)) } catch { $rx = $null }
             if ($null -eq $rx) { continue }
             $field = 'title'
             try { if ([string]$rule.field -eq 'app') { $field = 'app' } } catch { }
@@ -381,6 +381,7 @@ try {
       $procId = 0
       if ($hwnd -ne [System.IntPtr]::Zero) {
         try { $title = [HabitNative]::WindowTitle($hwnd) } catch { $title = '' }
+        if ($title.Length -gt 1000) { $title = $title.Substring(0, 1000) }
         try {
           [uint32]$wpid = 0
           [void][HabitNative]::GetWindowThreadProcessId($hwnd, [ref]$wpid)
@@ -479,10 +480,16 @@ try {
       $sampleCount += 1
       $beat = '{"v":1,"pid":' + $myPid + ',"startedAt":' + $startedAt + ',"lastBeat":' + $nowMs + ',"samples":' + $sampleCount + ',"scriptHash":' + (ConvertTo-HabitJson $scriptHash) + '}'
       try {
-        $tmpBeat = $beatPath + '.tmp'
+        # Atomic-ish replace so the host never reads a half-written heartbeat.
+        $tmpBeat = $beatPath + '.tmp.' + $PID
         [System.IO.File]::WriteAllText($tmpBeat, $beat, $utf8)
-        [System.IO.File]::Copy($tmpBeat, $beatPath, $true)
-        [System.IO.File]::Delete($tmpBeat)
+        try {
+          if ([System.IO.File]::Exists($beatPath)) { [System.IO.File]::Replace($tmpBeat, $beatPath, $null) }
+          else { [System.IO.File]::Move($tmpBeat, $beatPath) }
+        } catch {
+          [System.IO.File]::Copy($tmpBeat, $beatPath, $true)
+          [System.IO.File]::Delete($tmpBeat)
+        }
       } catch { }
 
       # Reminders and queued Windows notifications (test button / daily report ready).

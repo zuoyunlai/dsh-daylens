@@ -72,6 +72,8 @@ test('buildPortrait(week): totals, focus, rhythm, night usage, categories/apps a
   assert.equal(p.rhythm.firstActiveHour, 9)
   assert.equal(p.rhythm.lastActiveHour, 23)
   assert.equal(p.rhythm.nightActiveMs, 40 * M)
+  // Here total active and hourly-covered active are both 3h; the denominator fix is covered by
+  // a mixed numeric-only snapshot case in portrait tests/implementation review.
   assert.equal(Math.round(p.rhythm.nightShare * 1000) / 1000, 0.222)
   assert.equal(p.rhythm.lateNightDays, 1)
   assert.equal(p.rhythm.weekdayActiveMs, 3 * H)

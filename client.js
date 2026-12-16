@@ -529,7 +529,29 @@ window.__ModuleLoader__.load({
       "沟通": "Communication",
       "浏览": "Browsing",
       "娱乐": "Entertainment",
-      "私有 > 网银": "Private > Banking"
+      "私有 > 网银": "Private > Banking",
+      "（": " (",
+      "）": ")",
+      "：": ": ",
+      "、": ", ",
+      "；": "; ",
+      "已是今天": "Already today",
+      "已是最早日期": "Earliest available date",
+      "重试读取画像": "Retry portrait",
+      "请求超时（": "Request timed out (",
+      " 秒）": " s)",
+      "活跃强度": "Activity level",
+      "低": "Low",
+      "高": "High",
+      "请输入搜索关键词": "Enter a search keyword",
+      "没有未保存的修改": "No unsaved changes",
+      "；最活跃：周": "; busiest: ",
+      " 项派生数据": " derived items",
+      "没有可删除的派生数据": "No derived data to delete",
+      "再点一次确认删除全部派生数据": "Click again to delete all derived data",
+      "删除全部派生数据（日报 / 快照 / 叙述 / 目标 / 自评 / 实验）": "Delete all derived data (reports / snapshots / narratives / goals / self-reviews / experiments)",
+      "派生数据清理中…": "Clearing derived data…",
+      "派生数据包括日报、每日快照、AI 画像叙述、目标、每周自评、小实验与日报分析状态；原始记录、设置与提醒状态不会被删除。删除不可撤销，需要点两次确认。": "Derived data includes reports, daily snapshots, AI narratives, goals, weekly self-reviews, experiments and analysis state; raw records, settings and reminder state are kept. Deletion is irreversible and requires a second confirmation."
     };
     function normalizeLang(raw) {
       const s = String(raw || '').toLowerCase()
@@ -604,7 +626,7 @@ window.__ModuleLoader__.load({
       primary: 'var(--dsw-alias-label-primary, #1f2328)',
       secondary: 'var(--dsw-alias-label-secondary, #5b6472)',
       tertiary: 'var(--dsw-alias-label-tertiary, #8b95a3)',
-      brand: 'var(--dsw-alias-brand-primary, #2f6fed)',
+      brand: 'var(--dsw-alias-brand-primary, #1d4ed8)',
       border: 'var(--dsw-alias-border-l1, #e3e6ea)',
       borderStrong: 'var(--dsw-alias-border-l2, #cfd4da)',
       layer1: 'var(--dsw-alias-bg-layer-1, transparent)',
@@ -624,7 +646,7 @@ window.__ModuleLoader__.load({
       '--dsh-h-primary:var(--dsw-alias-label-primary,#1f2328);',
       '--dsh-h-secondary:var(--dsw-alias-label-secondary,#5b6472);',
       '--dsh-h-tertiary:var(--dsw-alias-label-tertiary,#8b95a3);',
-      '--dsh-h-brand:var(--dsw-alias-brand-primary,#2f6fed);',
+      '--dsh-h-brand:var(--dsw-alias-brand-primary,#1d4ed8);',
       '--dsh-h-border:var(--dsw-alias-border-l1,#e3e6ea);',
       '--dsh-h-border-strong:var(--dsw-alias-border-l2,#cfd4da);',
       '--dsh-h-hover:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,0.12));',
@@ -644,15 +666,16 @@ window.__ModuleLoader__.load({
       '.dsh-habit-root button{font:inherit;color:inherit;letter-spacing:inherit}',
       '.dsh-habit-root :focus-visible{outline:2px solid var(--dsh-h-brand);outline-offset:2px;border-radius:6px}',
       '.dsh-h-wrap{min-width:0;overflow-wrap:anywhere}',
+      '.dsh-h-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}',
       '.dsh-h-faint{color:var(--dsh-h-tertiary);font-size:11px;line-height:1.6;overflow-wrap:anywhere}',
       /* header */
-      '.dsh-h-header{display:flex;align-items:center;gap:10px;justify-content:space-between;min-width:0}',
+      '.dsh-h-header{display:flex;align-items:center;gap:10px;justify-content:space-between;min-width:0;flex-wrap:wrap}',
       '.dsh-h-brand{display:flex;align-items:center;gap:10px;min-width:0}',
       '.dsh-h-mark{width:30px;height:30px;flex:none;border-radius:9px;display:flex;align-items:center;justify-content:center;overflow:hidden}',
       '.dsh-h-title{font-size:15px;font-weight:650;letter-spacing:.02em;line-height:1.25}',
-      '.dsh-h-head-actions{display:flex;align-items:center;gap:6px;flex:none}',
+      '.dsh-h-head-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:0 1 auto;min-width:0;max-width:100%}',
       '.dsh-h-pill{display:inline-flex;align-items:center;gap:6px;padding:1px 9px 1px 8px;border-radius:999px;font-size:11px;',
-      'line-height:1.8;white-space:nowrap;border:1px solid var(--dsh-h-border);color:var(--dsh-h-secondary);',
+      'line-height:1.8;white-space:normal;overflow-wrap:anywhere;max-width:100%;border:1px solid var(--dsh-h-border);color:var(--dsh-h-secondary);',
       'background:var(--dsh-h-panel);background:color-mix(in srgb,var(--dsh-h-secondary) 8%,transparent)}',
       '.dsh-h-pill[data-tone="ok"]{color:var(--dsh-h-brand)}',
       '.dsh-h-pill[data-tone="warn"]{color:var(--dsh-h-warn)}',
@@ -742,10 +765,10 @@ window.__ModuleLoader__.load({
       /* sections */
       '.dsh-h-section{display:flex;flex-direction:column;gap:9px;min-width:0;padding-top:16px;margin-top:16px;',
       'border-top:1px solid var(--dsh-h-border)}',
-      '.dsh-h-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}',
+      '.dsh-h-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;flex-wrap:wrap}',
       '.dsh-h-section-title{font-size:12.5px;font-weight:650;letter-spacing:.01em;line-height:1.4}',
       '.dsh-h-section-meta{font-size:11px;color:var(--dsh-h-tertiary);white-space:nowrap}',
-      '.dsh-h-section-right{display:flex;align-items:center;gap:8px;flex:none}',
+      '.dsh-h-section-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:0 1 auto;min-width:0}',
       /* bar lists */
       '.dsh-h-bars{display:flex;flex-direction:column;gap:8px}',
       '.dsh-h-bar{display:flex;flex-direction:column;gap:4px;min-width:0}',
@@ -846,7 +869,7 @@ window.__ModuleLoader__.load({
       '@media (prefers-reduced-motion:reduce){.dsh-habit-root *{transition-duration:.1ms!important;animation-duration:.1ms!important}}',
       /* ---- 2026-12 UI refactor: readable tokens, consistent surfaces, view tabs, charts ---- */
       '.dsh-habit-root{--dsh-h-tertiary:var(--dsw-alias-label-tertiary,#5b6472);--dsh-h-error:var(--dsw-alias-label-error,#b42318);--dsh-h-warn:var(--dsw-alias-state-warn-primary,#8a5a00);',
-      '--dsh-h-viz-1:var(--dsw-alias-brand-primary,#3b82f6);--dsh-h-viz-2:#14b8a6;--dsh-h-viz-3:#8b5cf6;--dsh-h-viz-4:#f59e0b;--dsh-h-viz-5:#ec4899;--dsh-h-viz-other:#94a3b8;',
+      '--dsh-h-viz-1:var(--dsw-alias-brand-primary,#1d4ed8);--dsh-h-viz-2:#14b8a6;--dsh-h-viz-3:#8b5cf6;--dsh-h-viz-4:#f59e0b;--dsh-h-viz-5:#ec4899;--dsh-h-viz-other:#94a3b8;',
       'padding:14px 14px 36px;font-size:13px;line-height:1.55}',
       '.dsh-h-faint{color:var(--dsh-h-secondary);font-size:11.5px;line-height:1.55}',
       '.dsh-h-title{font-size:16px;font-weight:700;letter-spacing:0}',
@@ -870,8 +893,8 @@ window.__ModuleLoader__.load({
       '.dsh-h-goal-text.is-done{text-decoration:line-through;opacity:.62}',
       '.dsh-h-goal-confirm{font-size:11.5px;color:var(--dsh-h-warn);white-space:nowrap}',
       /* view tabs */
-      '.dsh-h-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:12px;padding:4px;border-radius:12px;background:var(--dsh-h-sunken);border:1px solid var(--dsh-h-border)}',
-      '.dsh-h-tab{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:4px 5px;border:0;border-radius:9px;background:transparent;color:var(--dsh-h-secondary);font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background-color .12s ease,color .12s ease}',
+      '.dsh-h-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-top:12px;padding:4px;border-radius:12px;background:var(--dsh-h-sunken);border:1px solid var(--dsh-h-border)}',
+      '.dsh-h-tab{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:4px 6px;border:0;border-radius:9px;background:transparent;color:var(--dsh-h-secondary);font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:normal;text-align:center;line-height:1.3;overflow-wrap:anywhere;flex:1 1 68px;min-width:0;max-width:100%;transition:background-color .12s ease,color .12s ease}',
       '.dsh-h-tab:hover{color:var(--dsh-h-primary);background:var(--dsh-h-hover)}',
       '.dsh-h-tab.is-active{background:var(--dsh-h-brand);color:var(--dsh-h-on-brand);box-shadow:0 1px 2px rgba(0,0,0,.12)}',
       '.dsh-h-tab:focus-visible{outline:2px solid var(--dsh-h-brand);outline-offset:2px}',
@@ -1017,7 +1040,13 @@ window.__ModuleLoader__.load({
       '.dsh-h-heat-cell.lvl-4{background:var(--dsh-h-brand)}',
       '.dsh-h-heat-axis{display:flex;align-items:center;gap:4px;padding-left:0;margin-top:1px}',
       '.dsh-h-heat-ticks{flex:1;min-width:0;display:flex;justify-content:space-between;font-size:9.5px;line-height:1.3;color:var(--dsh-h-secondary);padding:0 1px}',
-      '.dsh-h-btn[data-variant="danger"]{background:var(--dsh-h-error);border-color:transparent;color:#fff;font-weight:600}',
+      '.dsh-h-heat-legend{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;font-size:10.5px;line-height:1.5;color:var(--dsh-h-secondary)}',
+      '.dsh-h-heat-swatch{display:inline-block;width:11px;height:11px;border-radius:2px;flex:none;background:var(--dsh-h-sunken)}',
+      '.dsh-h-heat-swatch.lvl-1{background:color-mix(in srgb,var(--dsh-h-brand) 20%,var(--dsh-h-sunken))}',
+      '.dsh-h-heat-swatch.lvl-2{background:color-mix(in srgb,var(--dsh-h-brand) 38%,var(--dsh-h-sunken))}',
+      '.dsh-h-heat-swatch.lvl-3{background:color-mix(in srgb,var(--dsh-h-brand) 60%,var(--dsh-h-sunken))}',
+      '.dsh-h-heat-swatch.lvl-4{background:var(--dsh-h-brand)}',
+      '.dsh-h-btn[data-variant="danger"]{background:var(--dsh-h-error);border-color:transparent;color:var(--dsh-h-on-brand);font-weight:600}',
       '.dsh-h-btn[data-variant="danger"]:hover:not(:disabled){background:var(--dsh-h-error);filter:brightness(.94)}',
       '.dsh-h-skeleton{display:flex;flex-direction:column;gap:8px}',
       '.dsh-h-skel-line{height:12px;border-radius:999px;background:var(--dsh-h-sunken);width:55%}',
@@ -1056,25 +1085,126 @@ window.__ModuleLoader__.load({
       )
     }
 
-    async function request(path, options) {
-      let response
+    const DEFAULT_REQUEST_TIMEOUT_MS = 20000
+    const DEFAULT_LONG_REQUEST_TIMEOUT_MS = 15 * 60 * 1000
+    function readTimeoutOverride(name, fallback, min) {
       try {
-        response = await fetch(API + path, Object.assign({ cache: 'no-store' }, options || {}))
-      } catch (e) {
-        throw new Error(tr('无法连接插件后端：') + ((e && e.message) || e))
+        if (typeof window !== 'undefined') {
+          const v = Number(window[name])
+          if (Number.isFinite(v) && v > 0) return Math.max(min, v)
+        }
+      } catch (e) { /* ignore */ }
+      return fallback
+    }
+    function requestTimeoutMs(long) {
+      return long
+        ? readTimeoutOverride('__dshHabitLongRequestTimeoutMs', DEFAULT_LONG_REQUEST_TIMEOUT_MS, 60000)
+        : readTimeoutOverride('__dshHabitRequestTimeoutMs', DEFAULT_REQUEST_TIMEOUT_MS, 1000)
+    }
+    function isAbortError(e) {
+      return Boolean(e && (e.aborted === true || e.name === 'AbortError' || e.code === 20))
+    }
+    function abortError() {
+      const err = new Error('aborted')
+      err.name = 'AbortError'
+      err.aborted = true
+      return err
+    }
+    function useMountedRef() {
+      const ref = useRef(true)
+      useEffect(() => {
+        ref.current = true
+        return () => { ref.current = false }
+      }, [])
+      return ref
+    }
+    async function request(path, options) {
+      const opts = Object.assign({ cache: 'no-store' }, options || {})
+      const long = opts.long === true
+      delete opts.long
+      const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : requestTimeoutMs(long)
+      delete opts.timeoutMs
+      const externalSignal = opts.signal
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+      let timedOut = false
+      let timer = null
+      let onExternalAbort = null
+      if (controller) {
+        opts.signal = controller.signal
+        if (externalSignal) {
+          if (externalSignal.aborted) {
+            try { controller.abort() } catch (e) { /* ignore */ }
+          } else {
+            onExternalAbort = () => { try { controller.abort() } catch (e) { /* ignore */ } }
+            try { externalSignal.addEventListener('abort', onExternalAbort, { once: true }) } catch (e) { onExternalAbort = null }
+          }
+        }
+        if (timeoutMs > 0) {
+          timer = setTimeout(() => {
+            timedOut = true
+            try { controller.abort() } catch (e) { /* ignore */ }
+          }, timeoutMs)
+        }
       }
-      let body = null
-      try { body = await response.json() } catch (e) { body = null }
-      if (!response.ok || (body && body.ok === false)) {
-        throw new Error((body && body.error) || ('HTTP ' + response.status))
+      try {
+        if (externalSignal && externalSignal.aborted) throw abortError()
+        let response
+        try {
+          response = await fetch(API + path, opts)
+        } catch (e) {
+          if (timedOut) throw new Error(tr('请求超时（') + Math.round(timeoutMs / 1000) + tr(' 秒）'))
+          if (externalSignal && externalSignal.aborted) throw abortError()
+          throw new Error(tr('无法连接插件后端：') + ((e && e.message) || e))
+        }
+        let body = null
+        try {
+          body = await response.json()
+        } catch (e) {
+          if (timedOut) throw new Error(tr('请求超时（') + Math.round(timeoutMs / 1000) + tr(' 秒）'))
+          if (externalSignal && externalSignal.aborted) throw abortError()
+          body = null
+        }
+        if (!response.ok || (body && body.ok === false)) {
+          throw new Error((body && body.error) || ('HTTP ' + response.status))
+        }
+        return body
+      } finally {
+        if (timer) clearTimeout(timer)
+        if (externalSignal && onExternalAbort) {
+          try { externalSignal.removeEventListener('abort', onExternalAbort) } catch (e) { /* ignore */ }
+        }
       }
-      return body
     }
     function getOverview(date) {
       return request('/overview' + (date ? '?date=' + encodeURIComponent(date) : ''))
     }
-    function postJson(path, body) {
-      return request(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
+    function postJson(path, body, options) {
+      return request(path, Object.assign({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }, options || {}))
+    }
+    async function writeClipboardText(text) {
+      try {
+        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(text)
+          return
+        }
+      } catch (e) { /* fall through to legacy copy */ }
+      if (typeof document === 'undefined' || !document.body) throw new Error('clipboard unavailable')
+      const ta = document.createElement('textarea')
+      ta.value = text
+      ta.setAttribute('readonly', '')
+      ta.style.position = 'fixed'
+      ta.style.top = '-1000px'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      let ok = false
+      try {
+        ta.focus()
+        ta.select()
+        ok = typeof document.execCommand === 'function' && document.execCommand('copy')
+      } finally {
+        ta.remove()
+      }
+      if (!ok) throw new Error('clipboard unavailable')
     }
 
     function fmtDur(ms) {
@@ -1241,6 +1371,7 @@ window.__ModuleLoader__.load({
         disabled: Boolean(props.disabled),
         title: props.title || undefined,
         'aria-label': props.ariaLabel || undefined,
+        ref: props.buttonRef || undefined,
         style: props.style || undefined,
       }, props.children)
     }
@@ -1313,26 +1444,30 @@ window.__ModuleLoader__.load({
     }
 
     function DateBar(props) {
-      const data = props.data
-      const canGoNext = data.date < data.today
+      const date = props.date || ''
+      const today = props.today || date
+      const canGoNext = Boolean(date) && date < today
+      const canGoPrev = Boolean(date) && (!props.minDate || date > props.minDate)
       return h('div', { className: 'dsh-h-date-row' },
         h('div', { className: 'dsh-h-datebar', role: 'group', 'aria-label': tr('日期切换') },
           h('button', {
-            type: 'button', title: tr('前一天'), 'aria-label': tr('前一天'), onClick: props.onPrev,
+            type: 'button', title: canGoPrev ? tr('前一天') : tr('已是最早日期'), 'aria-label': tr('前一天'),
+            disabled: !canGoPrev, onClick: props.onPrev,
           }, h(ChevronIcon, { dir: 'left' })),
           h('select', {
             className: 'dsh-h-date-select',
-            value: data.date,
+            value: date,
             'aria-label': tr('选择日期'),
             onChange: (e) => props.onPick(e.target.value),
-          }, props.dates.map((d) => h('option', { key: d, value: d }, d === data.today ? tr('今天 · ') + d.slice(5) : d))),
+          }, props.dates.map((d) => h('option', { key: d, value: d }, d === today ? tr('今天 · ') + d.slice(5) : d))),
           h('button', {
-            type: 'button', title: tr('后一天'), 'aria-label': tr('后一天'), disabled: !canGoNext, onClick: props.onNext,
+            type: 'button', title: canGoNext ? tr('后一天') : tr('已是今天'), 'aria-label': tr('后一天'), disabled: !canGoNext, onClick: props.onNext,
           }, h(ChevronIcon, { dir: 'right' })),
         ),
-        data.date !== data.today
+        date !== today
           ? h('button', { type: 'button', className: 'dsh-h-btn', 'data-variant': 'quiet', onClick: props.onToday }, tr('回到今天'))
           : null,
+        props.pending ? h('span', { className: 'dsh-h-faint' }, tr('读取中…')) : null,
       )
     }
 
@@ -1380,6 +1515,7 @@ window.__ModuleLoader__.load({
       raw.forEach((h, i) => { if (i >= 22 || i < 6) nightMs += h.activeMs })
       const [active, setActive] = React.useState(null)
       const [pinned, setPinned] = React.useState(false)
+      const [live, setLive] = React.useState('')
       if (!hasAny) {
         return h('div', { className: 'dsh-h-empty' },
           h('div', { className: 'dsh-h-empty-title' }, mode === 'window' ? tr('这个区间还没有小时明细') : tr('这一天还没有节律记录')),
@@ -1423,9 +1559,9 @@ window.__ModuleLoader__.load({
                 'aria-label': desc, title: desc,
                 onMouseEnter: () => { if (!pinned) setActive(hour) },
                 onMouseLeave: () => { if (!pinned) setActive(null) },
-                onFocus: () => setActive(hour),
+                onFocus: () => { setActive(hour); setLive(desc) },
                 onBlur: () => { setPinned(false); setActive(null) },
-                onClick: () => { setPinned(true); setActive(hour) },
+                onClick: () => { setPinned(true); setActive(hour); setLive(desc) },
               },
                 h('span', { className: 'dsh-h-rhythm-bars', 'aria-hidden': 'true' },
                   mode === 'day' ? h('span', { className: 'dsh-h-rhythm-bar-idle', style: { height: idleH + '%' } }) : null,
@@ -1439,7 +1575,8 @@ window.__ModuleLoader__.load({
             })),
           ),
         ),
-        h('div', { className: 'dsh-h-viz-readout', 'aria-live': 'polite' }, readout),
+        h('div', { className: 'dsh-h-viz-readout' }, readout),
+        h('span', { className: 'dsh-h-sr-only', 'aria-live': 'polite' }, live),
         h('div', { className: 'dsh-h-viz-legend', 'aria-hidden': 'true' },
           mode === 'day' ? h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-active' }), tr('活跃')) : h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-active' }), tr('累计活跃')),
           mode === 'day' ? h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-idle' }), tr('空闲')) : null,
@@ -1504,12 +1641,12 @@ window.__ModuleLoader__.load({
         project: { label: tr('项目'), items: agg.projects || [], empty: tr('还没有项目记录。'), foot: tr('按设置「项目规则」匹配；未归属的时间可到下方设置「规则 → 项目规则」里补充映射。') },
       }[tab] || { label: tr('应用'), items: agg.apps || [], empty: tr('暂无明细'), foot: '' }
       return h(Section, { title: tr('时间分布'), meta: tr('应用 / 分类 / 项目') },
-        h('div', { className: 'dsh-h-segmented', role: 'tablist', 'aria-label': tr('时间分布维度') },
+        h('div', { className: 'dsh-h-segmented', role: 'group', 'aria-label': tr('时间分布维度') },
           ['app', 'category', 'project'].map((key) => h('button', {
-            key: 'dist-' + key, type: 'button', role: 'tab', 'aria-selected': tab === key ? 'true' : 'false',
+            key: 'dist-' + key, type: 'button', 'aria-pressed': tab === key ? 'true' : 'false',
             className: 'dsh-h-seg-btn' + (tab === key ? ' is-active' : ''), onClick: () => setTab(key),
           }, cfgFor(key)))),
-        h(RankBars, { kind: tab, items: cfg.items, totalMs: agg.activeMs, emptyText: cfg.empty }),
+        h(MemoRankBars, { kind: tab, items: cfg.items, totalMs: agg.activeMs, emptyText: cfg.empty, lang: I18N.lang }),
         h('div', { className: 'dsh-h-viz-foot' }, cfg.foot),
       )
       function cfgFor(key) {
@@ -1522,6 +1659,7 @@ window.__ModuleLoader__.load({
       const timeline = Array.isArray(agg.timeline) ? agg.timeline : []
       const [activeSeg, setActiveSeg] = React.useState(null)
       const [pinned, setPinned] = React.useState(false)
+      const [live, setLive] = React.useState('')
       if (timeline.length === 0) {
         return h(Section, { title: tr('活动时间带'), meta: tr('仅本机') }, h('div', { className: 'dsh-h-empty dsh-h-empty--slim' }, tr('这一天还没有主要活动片段。')))
       }
@@ -1530,11 +1668,18 @@ window.__ModuleLoader__.load({
       const dayStart = new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0).getTime()
       const dayMs = 24 * 3600000
       const allApps = Array.isArray(agg.apps) ? agg.apps.map((a) => a.app) : []
-      const apps = allApps.slice(0, 5).filter((app) => timeline.some((s) => s.app === app))
+      const appIndex = new Map()
+      timeline.forEach((s, i) => {
+        if (!s || !s.app) return
+        const list = appIndex.get(s.app)
+        if (list) list.push(i)
+        else appIndex.set(s.app, [i])
+      })
+      const apps = allApps.slice(0, 5).filter((app) => appIndex.has(app))
       for (const s of timeline) { if (apps.length >= 5) break; if (s && s.app && !apps.includes(s.app)) apps.push(s.app) }
       const now = Number(props.now) || 0
       const nowPct = props.date === props.today && now >= dayStart && now <= dayStart + dayMs ? ((now - dayStart) / dayMs) * 100 : null
-      const rows = apps.map((app) => ({ app, segs: timeline.filter((s) => s.app === app) }))
+      const rows = apps.map((app) => ({ app, indices: appIndex.get(app) || [] }))
       const active = activeSeg !== null ? timeline[activeSeg] : null
       const span = (agg.firstActiveAt && agg.lastActiveAt) ? fmtClock(agg.firstActiveAt) + '–' + fmtClock(agg.lastActiveAt) : ''
       const readout = active
@@ -1547,8 +1692,8 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dsh-h-lane-track' },
               h('span', { className: 'dsh-h-lane-grid', 'aria-hidden': 'true' }),
               nowPct !== null ? h('span', { className: 'dsh-h-lane-now', style: { left: nowPct + '%' }, title: tr('现在 ') + fmtClock(now), 'aria-hidden': 'true' }) : null,
-              row.segs.map((s) => {
-                const gi = timeline.indexOf(s)
+              row.indices.map((gi) => {
+                const s = timeline[gi]
                 const left = Math.max(0, Math.min(100, ((s.start - dayStart) / dayMs) * 100))
                 const right = Math.max(left, Math.min(100, ((Math.min(s.end, dayStart + dayMs) - dayStart) / dayMs) * 100))
                 const width = Math.max(0.25, right - left)
@@ -1557,8 +1702,8 @@ window.__ModuleLoader__.load({
                   type: 'button', key: 'lane-seg-' + gi, className: 'dsh-h-lane-seg' + (activeSeg === gi ? ' is-active' : ''),
                   style: { left: left + '%', width: width + '%' }, title: desc, 'aria-label': desc,
                   onMouseEnter: () => { if (!pinned) setActiveSeg(gi) }, onMouseLeave: () => { if (!pinned) setActiveSeg(null) },
-                  onFocus: () => setActiveSeg(gi), onBlur: () => { setPinned(false); setActiveSeg(null) },
-                  onClick: () => { setPinned(true); setActiveSeg(gi) },
+                  onFocus: () => { setActiveSeg(gi); setLive(desc) }, onBlur: () => { setPinned(false); setActiveSeg(null) },
+                  onClick: () => { setPinned(true); setActiveSeg(gi); setLive(desc) },
                 })
               }),
             ),
@@ -1568,7 +1713,8 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dsh-h-lane-axis-track' }, ['00', '06', '12', '18', '24'].map((t) => h('span', { key: 'lane-tick-' + t }, t))),
           ),
         ),
-        h('div', { className: 'dsh-h-viz-readout', 'aria-live': 'polite' }, readout),
+        h('div', { className: 'dsh-h-viz-readout' }, readout),
+        h('span', { className: 'dsh-h-sr-only', 'aria-live': 'polite' }, live),
         h('div', { className: 'dsh-h-viz-legend', 'aria-hidden': 'true' },
           h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-active' }), tr('活动片段（按应用分泳道）')),
           nowPct !== null ? h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-line' }), tr('现在')) : null,
@@ -1629,6 +1775,7 @@ window.__ModuleLoader__.load({
       const weekly = props.weekly
       const days = weekly && Array.isArray(weekly.days) ? weekly.days : []
       const [active, setActive] = React.useState(null)
+      const [live, setLive] = React.useState('')
       if (!weekly || days.length === 0) {
         return h(Section, { title: tr('近 7 天趋势'), meta: tr('本机 · 不含 AI') }, h('div', { className: 'dsh-h-faint' }, tr('最近 7 天还没有可用数据。')))
       }
@@ -1667,8 +1814,8 @@ window.__ModuleLoader__.load({
                         type: 'button', key: 'wk-' + d.date,
                         className: 'dsh-h-week-col' + (d.date === props.selectedDate ? ' is-active' : '') + (d.hasData ? '' : ' is-empty') + (active === i ? ' is-hover' : ''),
                         'aria-label': desc, 'aria-pressed': d.date === props.selectedDate ? 'true' : 'false', title: desc,
-                        onMouseEnter: () => setActive(i), onMouseLeave: () => setActive(null), onFocus: () => setActive(i), onBlur: () => setActive(null),
-                        onClick: () => { if (selectable && d.hasData) props.onSelectDate(d.date) },
+                        onMouseEnter: () => setActive(i), onMouseLeave: () => setActive(null), onFocus: () => { setActive(i); setLive(desc) }, onBlur: () => setActive(null),
+                        onClick: () => { setLive(desc); if (selectable && d.hasData) props.onSelectDate(d.date) },
                       },
                         h('span', { className: 'dsh-h-week-bars', 'aria-hidden': 'true' },
                           d.hasData
@@ -1687,7 +1834,8 @@ window.__ModuleLoader__.load({
                     })),
                   ),
                 ),
-                h('div', { className: 'dsh-h-viz-readout', 'aria-live': 'polite' }, readout),
+                h('div', { className: 'dsh-h-viz-readout' }, readout),
+                h('span', { className: 'dsh-h-sr-only', 'aria-live': 'polite' }, live),
                 h('div', { className: 'dsh-h-viz-legend', 'aria-hidden': 'true' },
                   h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-tint' }), tr('活跃总时长')),
                   h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-focus' }), tr('最长专注块')),
@@ -1785,12 +1933,12 @@ window.__ModuleLoader__.load({
             focus.length > 0 ? h('div', null,
               h('div', { className: 'dsh-h-row-title', style: { fontSize: 11.5, color: C.secondary, marginBottom: 3 } }, tr('专注时段')),
               focus.map((b, i) => h('div', { key: 'fb-' + i, className: 'dsh-h-wrap', style: { marginBottom: 3 } },
-                h('span', null, b.period || '—'), ' · ', b.app || '—', b.minutes ? '（' + b.minutes + tr(' 分钟）') : '', b.note ? ' — ' + b.note : '')),
+                h('span', null, b.period || '—'), ' · ', b.app || '—', b.minutes ? tr('（') + b.minutes + tr(' 分钟）') : '', b.note ? ' — ' + b.note : '')),
             ) : null,
             distractions.length > 0 ? h('div', null,
               h('div', { className: 'dsh-h-row-title', style: { fontSize: 11.5, color: C.secondary, marginBottom: 3 } }, tr('干扰与碎片')),
               distractions.map((d, i) => h('div', { key: 'ds-' + i, className: 'dsh-h-wrap', style: { marginBottom: 4 } },
-                h('span', { style: { fontWeight: 600 } }, d.title || '—'), '：', d.evidence || '', d.impact ? ' → ' + d.impact : '')),
+                h('span', { style: { fontWeight: 600 } }, d.title || '—'), tr('：'), d.evidence || '', d.impact ? ' → ' + d.impact : '')),
             ) : null,
             data.report.markdown ? h('details', { className: 'dsh-h-subdetails' },
               h('summary', null, tr('Markdown 原文')),
@@ -1866,18 +2014,33 @@ window.__ModuleLoader__.load({
       const [loading, setLoading] = React.useState(true)
       const [error, setError] = React.useState('')
       const [retry, setRetry] = React.useState(0)
+      const lastDateRef = React.useRef(props.date)
       useEffect(() => {
         let alive = true
+        const dateChanged = lastDateRef.current !== props.date
+        lastDateRef.current = props.date
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
         setLoading(true); setError('')
-        request('/preview?date=' + encodeURIComponent(props.date))
-          .then((res) => { if (alive) setData(res) })
-          .catch((e) => { if (alive) { setError(String((e && e.message) || e)); setData(null) } })
+        if (dateChanged) setData(null)
+        request('/preview?date=' + encodeURIComponent(props.date), controller ? { signal: controller.signal } : undefined)
+          .then((res) => {
+            if (!alive) return
+            if (res && res.date && res.date !== props.date) return
+            setData(res)
+          })
+          .catch((e) => {
+            if (!alive || isAbortError(e)) return
+            setError(String((e && e.message) || e))
+            setData(null)
+          })
           .finally(() => { if (alive) setLoading(false) })
-        return () => { alive = false }
-      }, [props.date, retry])
-      const p = data && data.payload ? data.payload : null
+        return () => { alive = false; if (controller) { try { controller.abort() } catch (e) { /* ignore */ } } }
+      }, [props.date, retry, props.refreshRev])
+      const freshData = data && (!data.date || data.date === props.date) ? data : null
+      const p = freshData && freshData.payload ? freshData.payload : null
       const b = p && p.baseline ? p.baseline : null
-      if (loading && !p) return h(Section, { title: tr('与 AI 基线对比'), meta: tr('AI 可见口径 · 不调用模型') }, h('div', { className: 'dsh-h-faint' }, tr('读取 AI 可见基线…')))
+      const waitingForDate = Boolean(data && data.date && data.date !== props.date)
+      if ((loading || waitingForDate) && !p) return h(Section, { title: tr('与 AI 基线对比'), meta: tr('AI 可见口径 · 不调用模型') }, h('div', { className: 'dsh-h-faint' }, tr('读取 AI 可见基线…')))
       if (error && !p) return h(Section, { title: tr('与 AI 基线对比'), meta: tr('AI 可见口径 · 不调用模型') },
         h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, tr('基线暂不可用：') + error),
         h('div', { className: 'dsh-h-actions' }, h(Button, { variant: 'quiet', onClick: () => setRetry((k) => k + 1) }, tr('重试读取基线'))),
@@ -1972,7 +2135,14 @@ window.__ModuleLoader__.load({
       const data = props.data
       const draft = props.draft
       const applyDraft = props.applyDraft
+      const date = data.date
+      const mountedRef = useMountedRef()
+      const dateRef = useRef(date)
+      dateRef.current = date
+      const previewAbortRef = useRef(null)
+      const previewTokenRef = useRef(0)
       const apps = data.aggregation && Array.isArray(data.aggregation.uncategorizedApps) ? data.aggregation.uncategorizedApps.slice(0, 6) : []
+      const appsKey = apps.map((a) => (a && a.app) || '').join('\u0001')
       const [selectedApp, setSelectedApp] = useState(apps.length ? apps[0].app : '')
       const [name, setName] = useState('')
       const [regex, setRegex] = useState(apps.length ? '^' + escapeRegExp(apps[0].app) + '$' : '')
@@ -1980,15 +2150,30 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState('')
       const [hint, setHint] = useState('')
       const [busy, setBusy] = useState(false)
+      function cancelPreview() {
+        previewTokenRef.current++
+        if (previewAbortRef.current) {
+          try { previewAbortRef.current.abort() } catch (e) { /* ignore */ }
+          previewAbortRef.current = null
+        }
+      }
       useEffect(() => {
+        cancelPreview()
+        setBusy(false); setPreview(null); setError(''); setHint('')
         const list = data.aggregation && Array.isArray(data.aggregation.uncategorizedApps) ? data.aggregation.uncategorizedApps.slice(0, 6) : []
-        if (list.length === 0) { setSelectedApp(''); setRegex(''); setPreview(null); return }
+        if (list.length === 0) { setSelectedApp(''); setRegex(''); return }
         if (!list.some((a) => a.app === selectedApp)) {
           setSelectedApp(list[0].app)
           setRegex('^' + escapeRegExp(list[0].app) + '$')
-          setPreview(null)
         }
-      }, [data.date, apps.length])
+      }, [date, appsKey])
+      useEffect(() => () => {
+        previewTokenRef.current++
+        if (previewAbortRef.current) {
+          try { previewAbortRef.current.abort() } catch (e) { /* ignore */ }
+          previewAbortRef.current = null
+        }
+      }, [])
       if (apps.length === 0) {
         return h('div', { className: 'dsh-h-faint' }, tr('今天没有未分类活动（按当前规则）——无需补充规则。'))
       }
@@ -1997,6 +2182,8 @@ window.__ModuleLoader__.load({
       const uncatShare = uncat ? uncat.share : 0
       const currentApps = data.aggregation.uncategorizedApps.slice(0, 6)
       function selectApp(app) {
+        cancelPreview()
+        setBusy(false)
         setSelectedApp(app)
         setRegex('^' + escapeRegExp(app) + '$')
         setPreview(null); setError(''); setHint('')
@@ -2006,14 +2193,26 @@ window.__ModuleLoader__.load({
         const cleanName = String(name || '').trim()
         const cleanRegex = String(regex || '').trim()
         if (!cleanName || !cleanRegex) { setError(tr('请填写分类名与正则表达式')); return }
+        const targetDate = dateRef.current
+        cancelPreview()
+        const token = previewTokenRef.current
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+        previewAbortRef.current = controller
         setBusy(true); setError(''); setHint('')
         try {
           const current = parseJsonArrayText(draft.categoriesText, tr('分类规则'))
-          const res = await postJson('/categories/preview', { date: data.date, categories: [...current, { name: cleanName, regex: cleanRegex }] })
+          const res = await postJson('/categories/preview', { date: targetDate, categories: [...current, { name: cleanName, regex: cleanRegex }] }, controller ? { signal: controller.signal } : undefined)
+          if (token !== previewTokenRef.current || !mountedRef.current || dateRef.current !== targetDate) return
           setPreview(res)
         } catch (e) {
+          if (isAbortError(e) || token !== previewTokenRef.current || !mountedRef.current || dateRef.current !== targetDate) return
           setPreview(null); setError(String((e && e.message) || e))
-        } finally { setBusy(false) }
+        } finally {
+          if (token === previewTokenRef.current && mountedRef.current) {
+            previewAbortRef.current = null
+            setBusy(false)
+          }
+        }
       }
       function handleAddRule() {
         const cleanName = String(name || '').trim()
@@ -2028,12 +2227,12 @@ window.__ModuleLoader__.load({
         } catch (e) { setError(String((e && e.message) || e)) }
       }
       return h('div', { className: 'dsh-h-expcard' },
-        h('div', { className: 'dsh-h-expcard-label' }, tr('分类规则工作台 · 未分类 Top 应用（') + data.date + '）'),
+        h('div', { className: 'dsh-h-expcard-label' }, tr('分类规则工作台 · 未分类 Top 应用（') + data.date + tr('）')),
         h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 6 } }, currentApps.map((a) => h(Button, {
           key: 'wb-' + a.app, variant: a.app === selectedApp ? 'primary' : 'quiet', onClick: () => selectApp(a.app),
           style: { padding: '2px 8px', fontSize: 11.5 },
         }, a.app + ' · ' + fmtDur(a.activeMs)))),
-        h('div', { className: 'dsh-h-faint' }, tr('当前未分类 ') + fmtDur(uncatMs) + '（' + Math.round((uncatShare || 0) * 100) + tr('%）；选中应用后填写分类名并试算，结果只在当前日期回放、不会调用 AI。')),
+        h('div', { className: 'dsh-h-faint' }, tr('当前未分类 ') + fmtDur(uncatMs) + tr('（') + Math.round((uncatShare || 0) * 100) + tr('%）；选中应用后填写分类名并试算，结果只在当前日期回放、不会调用 AI。')),
         h(Field, {
           label: tr('新分类名（用 > 分层，例如 工作 > 开发）'),
           control: h('input', { className: 'dsh-h-input', value: name, placeholder: tr('工作 > 开发'), onChange: (e) => setName(e.target.value) }),
@@ -2045,10 +2244,10 @@ window.__ModuleLoader__.load({
         preview ? h('div', { className: 'dsh-h-empty' },
           h('div', { style: { fontWeight: 600 } }, tr('试算结果（未保存）')),
           h('div', { className: 'dsh-h-faint' }, tr('未分类：') + fmtDur(preview.before.uncategorizedMs) + ' → ' + fmtDur(preview.after.uncategorizedMs)
-            + (preview.diff && preview.diff.uncategorizedDeltaMs < 0 ? '（-' + fmtDur(-preview.diff.uncategorizedDeltaMs) + '）' : '')),
+            + (preview.diff && preview.diff.uncategorizedDeltaMs < 0 ? tr('（') + '-' + fmtDur(-preview.diff.uncategorizedDeltaMs) + tr('）') : '')),
           ...(preview.diff && Array.isArray(preview.diff.changes) ? preview.diff.changes.slice(0, 5) : []).map((ch) => h('div', {
             key: 'wbch-' + ch.name, className: 'dsh-h-wrap', style: { fontSize: 11.5 },
-          }, ch.name + '：' + fmtDur(ch.beforeMs) + ' → ' + fmtDur(ch.afterMs))),
+          }, ch.name + tr('：') + fmtDur(ch.beforeMs) + ' → ' + fmtDur(ch.afterMs))),
         ) : null,
         error ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, error) : null,
         hint ? h('div', { className: 'dsh-h-faint' }, hint) : null,
@@ -2075,16 +2274,16 @@ window.__ModuleLoader__.load({
           h('span', { style: { fontWeight: 600 } }, tr('小实验反馈')),
           h('span', { className: 'dsh-h-faint' }, tr('● 试了 ') + tried + tr(' · ○ 没试 ') + skipped + (due > 0 ? tr(' · 待反馈 ') + due : '')),
         ),
-        h('div', { className: 'dsh-h-exp-dots', role: 'img', 'aria-label': label },
+        h('div', { className: 'dsh-h-exp-dots', role: 'list', 'aria-label': label },
           items.map((it, i) => h('span', {
-            key: 'exp-dot-' + (it.id || i), tabIndex: 0, className: 'dsh-h-exp-dot', 'data-result': it.result,
-            title: it.date + ' · ' + (it.result === 'tried' ? tr('试了') : tr('没试')) + '：' + it.text,
-            'aria-label': it.date + ' ' + (it.result === 'tried' ? tr('试了') : tr('没试')) + '：' + it.text,
+            key: 'exp-dot-' + (it.id || i), role: 'listitem', tabIndex: 0, className: 'dsh-h-exp-dot', 'data-result': it.result,
+            title: it.date + ' · ' + (it.result === 'tried' ? tr('试了') : tr('没试')) + tr('：') + it.text,
+            'aria-label': it.date + ' ' + (it.result === 'tried' ? tr('试了') : tr('没试')) + tr('：') + it.text,
           })),
-          (tried + skipped) > items.length ? h('span', { className: 'dsh-h-faint' }, tr('点阵仅画出最近 ') + items.length + tr(' 条')) : null,
         ),
+        (tried + skipped) > items.length ? h('span', { className: 'dsh-h-faint' }, tr('点阵仅画出最近 ') + items.length + tr(' 条')) : null,
         items.length > 0 ? h('div', { className: 'dsh-h-exp-list' }, items.slice(0, 5).map((it, i) => h('div', { key: 'exp-line-' + i, className: 'dsh-h-wrap', style: { fontSize: 12, lineHeight: 1.55 } },
-          '· ' + String(it.date || '').slice(5) + ' · ' + (it.result === 'tried' ? tr('试了') : tr('没试')) + '：' + it.text))) : null,
+          '· ' + String(it.date || '').slice(5) + ' · ' + (it.result === 'tried' ? tr('试了') : tr('没试')) + tr('：') + it.text))) : null,
         h('div', { className: 'dsh-h-viz-foot' }, tr('已反馈按当前窗口统计（试了/没试各计一次）；待反馈来自概览的到期小实验；点阵只画最近条目。')),
       )
     }
@@ -2099,8 +2298,8 @@ window.__ModuleLoader__.load({
           h('span', { style: { fontWeight: 600 } }, tr('每周自评走势（自述 · 主观）')),
           h('span', { className: 'dsh-h-faint' }, tr('● 精力  ◆ 满意度')),
         ),
-        h('div', { className: 'dsh-h-selfchart', role: 'img', 'aria-label': tr('每周精力与满意度自评 1 到 5 分') }, weeks.map((r) => h('div', {
-          key: 'self-' + r.weekStart, className: 'dsh-h-self-col', tabIndex: 0,
+        h('div', { className: 'dsh-h-selfchart', role: 'list', 'aria-label': tr('每周精力与满意度自评 1 到 5 分') }, weeks.map((r) => h('div', {
+          key: 'self-' + r.weekStart, role: 'listitem', className: 'dsh-h-self-col', tabIndex: 0,
           title: tr('周起 ') + r.weekStart + tr(' · 精力 ') + (r.energy != null ? r.energy + '/5' : tr('未评分')) + tr(' · 满意度 ') + (r.satisfaction != null ? r.satisfaction + '/5' : tr('未评分')),
           'aria-label': tr('周起 ') + r.weekStart + tr('：精力 ') + (r.energy != null ? r.energy + tr(' 分') : tr('未评分')) + tr('，满意度 ') + (r.satisfaction != null ? r.satisfaction + tr(' 分') : tr('未评分')),
         },
@@ -2124,7 +2323,15 @@ window.__ModuleLoader__.load({
       const max = Math.max(1, ...flat.map((v) => vizNum(v)))
       const days = [tr('一'), tr('二'), tr('三'), tr('四'), tr('五'), tr('六'), tr('日')]
       const level = (v) => { const n = vizNum(v); if (n <= 0) return 0; return Math.min(4, Math.max(1, Math.ceil((n / max) * 4))) }
+      let peakRi = -1
+      let peakHh = -1
+      let peakVal = 0
+      matrix.forEach((row, ri) => {
+        if (!Array.isArray(row)) return
+        row.forEach((v, hh) => { const n = vizNum(v); if (n > peakVal) { peakVal = n; peakRi = ri; peakHh = hh } })
+      })
       const desc = tr('星期 × 小时活跃热力格，来自 ') + hourlyDays + tr(' 天小时明细；共 ') + flat.filter((v) => vizNum(v) > 0).length + tr(' 个有活动的格子')
+        + (peakRi >= 0 ? tr('；最活跃：周') + (days[peakRi] || '') + ' ' + String(peakHh).padStart(2, '0') + ':00 (' + fmtDur(peakVal) + ')' : '')
       return h('div', { className: 'dsh-h-empty' },
         h('div', { className: 'dsh-h-exp-head' },
           h('span', { style: { fontWeight: 600 } }, tr('星期 × 小时热力格')),
@@ -2141,6 +2348,15 @@ window.__ModuleLoader__.load({
           })),
         ))),
         h('div', { className: 'dsh-h-heat-axis', 'aria-hidden': 'true' }, h('span', { className: 'dsh-h-heat-day' }), h('div', { className: 'dsh-h-heat-ticks' }, ['00', '06', '12', '18', '23'].map((t) => h('span', { key: 'ht-' + t }, t)))),
+        h('div', { className: 'dsh-h-heat-legend', 'aria-hidden': 'true' },
+          h('span', null, tr('活跃强度')),
+          h('span', null, tr('低')),
+          h('i', { className: 'dsh-h-heat-swatch lvl-1' }),
+          h('i', { className: 'dsh-h-heat-swatch lvl-2' }),
+          h('i', { className: 'dsh-h-heat-swatch lvl-3' }),
+          h('i', { className: 'dsh-h-heat-swatch lvl-4' }),
+          h('span', null, tr('高')),
+        ),
         h('div', { className: 'dsh-h-viz-foot' }, tr('颜色越深表示该星期该小时累计活跃越长（按本窗口最大格归一化，单色相 5 档）；仅本地小时明细，来自 ') + hourlyDays + tr(' 天。')),
       )
     }
@@ -2155,6 +2371,11 @@ window.__ModuleLoader__.load({
       const [energy, setEnergy] = useState(portrait.selfReview && portrait.selfReview.energy != null ? String(portrait.selfReview.energy) : '')
       const [satisfaction, setSatisfaction] = useState(portrait.selfReview && portrait.selfReview.satisfaction != null ? String(portrait.selfReview.satisfaction) : '')
       const [note, setNote] = useState(portrait.selfReview ? (portrait.selfReview.note || '') : '')
+      const mountedRef = useMountedRef()
+      const deleteBtnRefs = useRef({})
+      const cancelBtnRef = useRef(null)
+      const goalInputRef = useRef(null)
+      const pendingFocusRef = useRef(null)
       useEffect(() => {
         const r = portrait.selfReview
         setEnergy(r && r.energy != null ? String(r.energy) : '')
@@ -2162,21 +2383,45 @@ window.__ModuleLoader__.load({
         setNote(r ? (r.note || '') : '')
         setError('')
       }, [portrait.window, portrait.endDate, portrait.selfReview ? (portrait.selfReview.updatedAt || 0) : 0])
+      useEffect(() => {
+        if (confirmDeleteId) {
+          const el = cancelBtnRef.current
+          if (el && typeof el.focus === 'function') { try { el.focus() } catch (e) { /* ignore */ } }
+          return
+        }
+        const pending = pendingFocusRef.current
+        if (!pending) return
+        pendingFocusRef.current = null
+        const target = pending.type === 'input' ? goalInputRef.current : deleteBtnRefs.current[pending.id]
+        if (target && typeof target.focus === 'function') { try { target.focus() } catch (e) { /* ignore */ } }
+      }, [confirmDeleteId])
       const goals = Array.isArray(portrait.goals) ? portrait.goals : []
       async function runAction(label, fn) {
         if (busy) return
         setBusy(label); setError('')
-        try { await fn(); props.onRefresh() } catch (e) { setError(String((e && e.message) || e)) } finally { setBusy('') }
+        try {
+          await fn()
+          if (!mountedRef.current) return
+          props.onRefresh()
+        } catch (e) {
+          if (mountedRef.current) setError(String((e && e.message) || e))
+        } finally {
+          if (mountedRef.current) setBusy('')
+        }
       }
       function addGoal() {
         const text = String(goalText || '').trim()
         if (!text) return
-        void runAction('goal', async () => { await postJson('/goals/add', { text }); setGoalText('') })
+        void runAction('goal', async () => {
+          await postJson('/goals/add', { text })
+          if (mountedRef.current) setGoalText('')
+        })
       }
       function toggleGoal(g) {
         void runAction(g.id, async () => { await postJson('/goals/status', { id: g.id, status: g.status === 'done' ? 'active' : 'done' }) })
       }
       function removeGoal(g) {
+        pendingFocusRef.current = { type: 'input' }
         setConfirmDeleteId('')
         void runAction(g.id, async () => { await postJson('/goals/remove', { id: g.id }) })
       }
@@ -2199,15 +2444,15 @@ window.__ModuleLoader__.load({
                 ? h(React.Fragment, null,
                     h('span', { className: 'dsh-h-goal-confirm' }, tr('删除？')),
                     h(Button, { variant: 'quiet', onClick: () => removeGoal(g), disabled: Boolean(busy) }, tr('确认')),
-                    h(Button, { variant: 'quiet', onClick: () => setConfirmDeleteId(''), disabled: Boolean(busy) }, tr('取消')),
+                    h(Button, { variant: 'quiet', buttonRef: cancelBtnRef, onClick: () => { pendingFocusRef.current = { type: 'delete', id: g.id }; setConfirmDeleteId('') }, disabled: Boolean(busy) }, tr('取消')),
                   )
                 : h(React.Fragment, null,
                     h(Button, { variant: 'quiet', onClick: () => toggleGoal(g), disabled: Boolean(busy) }, g.status === 'done' ? tr('恢复') : tr('完成')),
-                    h(Button, { variant: 'quiet', onClick: () => setConfirmDeleteId(g.id), disabled: Boolean(busy) }, tr('删除')),
+                    h(Button, { variant: 'quiet', buttonRef: (el) => { if (el) deleteBtnRefs.current[g.id] = el; else delete deleteBtnRefs.current[g.id] }, onClick: () => setConfirmDeleteId(g.id), disabled: Boolean(busy) }, tr('删除')),
                   ),
             ))),
         h('div', { className: 'dsh-h-actions' },
-          h('input', { className: 'dsh-h-input', style: { flex: '1 1 160px', minWidth: 0 }, placeholder: tr('加一个目标（最多 10 条，200 字）'), 'aria-label': tr('新目标'), maxLength: 200, value: goalText, onChange: (e) => setGoalText(e.target.value), onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); addGoal() } } }),
+          h('input', { ref: goalInputRef, className: 'dsh-h-input', style: { flex: '1 1 160px', minWidth: 0 }, placeholder: tr('加一个目标（最多 10 条，200 字）'), 'aria-label': tr('新目标'), maxLength: 200, value: goalText, onChange: (e) => setGoalText(e.target.value), onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); addGoal() } } }),
           h(Button, { variant: 'quiet', onClick: addGoal, disabled: Boolean(busy) || !goalText.trim() }, busy === 'goal' ? tr('添加中…') : tr('添加目标')),
         ),
         h('div', { className: 'dsh-h-faint', style: { marginTop: 4 } }, tr('本周自评（周一为周起点，按选中日期所在周）') + (Array.isArray(portrait.selfReviews) && portrait.selfReviews.length > 1 ? tr(' · 区间内已保存 ') + portrait.selfReviews.length + tr(' 周') : '')),
@@ -2233,36 +2478,78 @@ window.__ModuleLoader__.load({
 
     function PortraitSection(props) {
       const data = props.data
+      const date = props.date || data.date
       const [mode, setMode] = useState('week')
       const [distTab, setDistTab] = useState('category')
-      const [portrait, setPortrait] = useState(null)
+      const [portraitState, setPortrait] = useState(null)
       const [busy, setBusy] = useState(false)
       const [error, setError] = useState('')
       const [narrativeBusy, setNarrativeBusy] = useState(false)
       const [narrativeError, setNarrativeError] = useState('')
       const [refreshKey, setRefreshKey] = useState(0)
+      const mountedRef = useMountedRef()
+      const dateRef = useRef(date)
+      dateRef.current = date
+      const modeRef = useRef(mode)
+      modeRef.current = mode
+      const narrativeAbortRef = useRef(null)
+      const narrativeTokenRef = useRef(0)
+      const portrait = portraitState && (!portraitState.endDate || portraitState.endDate === date) && (!portraitState.window || portraitState.window === mode) ? portraitState : null
+      const portraitLoading = busy || Boolean(portraitState && !portrait)
       useEffect(() => {
         let alive = true
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
         setBusy(true); setError('')
         // Keep the same (date, mode) portrait while refreshing after a goal/self-review action so
         // CalibrationCard stays mounted and unsaved input in other fields is not discarded.
-        setPortrait((prev) => (prev && prev.window === mode && prev.endDate === data.date ? prev : null))
-        request('/portrait?end=' + encodeURIComponent(data.date) + '&window=' + encodeURIComponent(mode) + '&lang=' + encodeURIComponent(I18N.lang))
-          .then((res) => { if (alive) setPortrait(res) })
-          .catch((e) => { if (alive) setError(String((e && e.message) || e)) })
-          .finally(() => { if (alive) setBusy(false) })
-        return () => { alive = false }
-      }, [data.date, mode, refreshKey, props.settingsRev, I18N.lang])
+        setPortrait((prev) => (prev && prev.window === mode && prev.endDate === date ? prev : null))
+        request('/portrait?end=' + encodeURIComponent(date) + '&window=' + encodeURIComponent(mode) + '&lang=' + encodeURIComponent(I18N.lang), controller ? { signal: controller.signal } : undefined)
+          .then((res) => {
+            if (!alive || !mountedRef.current) return
+            if (res && res.endDate && res.endDate !== date) return
+            setPortrait(res)
+          })
+          .catch((e) => { if (alive && mountedRef.current && !isAbortError(e)) setError(String((e && e.message) || e)) })
+          .finally(() => { if (alive && mountedRef.current) setBusy(false) })
+        return () => { alive = false; if (controller) { try { controller.abort() } catch (e) { /* ignore */ } } }
+      }, [date, mode, refreshKey, props.settingsRev, props.refreshRev, I18N.lang])
+      useEffect(() => {
+        narrativeTokenRef.current++
+        if (narrativeAbortRef.current) {
+          try { narrativeAbortRef.current.abort() } catch (e) { /* ignore */ }
+          narrativeAbortRef.current = null
+        }
+        setNarrativeBusy(false)
+        setNarrativeError('')
+        return () => {
+          narrativeTokenRef.current++
+          if (narrativeAbortRef.current) {
+            try { narrativeAbortRef.current.abort() } catch (e) { /* ignore */ }
+            narrativeAbortRef.current = null
+          }
+        }
+      }, [date, mode])
       async function handleNarrative() {
         if (narrativeBusy) return
+        const targetDate = dateRef.current
+        const targetMode = modeRef.current
+        if (narrativeAbortRef.current) { try { narrativeAbortRef.current.abort() } catch (e) { /* ignore */ } }
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+        narrativeAbortRef.current = controller
+        const token = ++narrativeTokenRef.current
         setNarrativeBusy(true); setNarrativeError('')
         try {
-          await postJson('/portrait/narrative', { end: data.date, window: mode })
+          await postJson('/portrait/narrative', { end: targetDate, window: targetMode, lang: I18N.lang }, Object.assign({ long: true }, controller ? { signal: controller.signal } : {}))
+          if (!mountedRef.current || token !== narrativeTokenRef.current || dateRef.current !== targetDate || modeRef.current !== targetMode) return
           setRefreshKey((k) => k + 1)
         } catch (e) {
+          if (!mountedRef.current || token !== narrativeTokenRef.current || isAbortError(e)) return
           setNarrativeError(String((e && e.message) || e))
         } finally {
-          setNarrativeBusy(false)
+          if (token === narrativeTokenRef.current && mountedRef.current) {
+            narrativeAbortRef.current = null
+            setNarrativeBusy(false)
+          }
         }
       }
       return h(Section, { title: tr('自我画像'), meta: tr('本机 · 只读每日快照 · 不调用 AI') },
@@ -2271,10 +2558,14 @@ window.__ModuleLoader__.load({
           h(Button, { variant: mode === 'month' ? 'primary' : 'quiet', onClick: () => setMode('month'), style: { padding: '2px 8px', fontSize: 11.5 } }, tr('近 4 周')),
           h('span', { className: 'dsh-h-faint', style: { fontSize: 11.5 } }, tr('行为观察，不是效率或人格评分')),
         ),
-        busy && !portrait ? h('div', { className: 'dsh-h-empty dsh-h-skeleton', 'aria-busy': 'true', 'aria-label': tr('正在汇总画像') },
+        portraitLoading && !portrait ? h('div', { className: 'dsh-h-empty dsh-h-skeleton', 'aria-busy': 'true', 'aria-label': tr('正在汇总画像') },
           h('div', { className: 'dsh-h-skel-line w60' }), h('div', { className: 'dsh-h-skel-block' }), h('div', { className: 'dsh-h-skel-block short' }),
         ) : null,
-        error ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, tr('画像加载失败：') + error) : null,
+        busy && portrait ? h('div', { className: 'dsh-h-faint', 'aria-busy': 'true' }, tr('读取中…')) : null,
+        error ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+          h('div', null, tr('画像加载失败：') + error),
+          h('div', null, h(Button, { variant: 'quiet', onClick: () => setRefreshKey((k) => k + 1), disabled: busy }, busy ? tr('读取中…') : tr('重试读取画像'))),
+        ) : null,
         portrait ? h('div', { className: 'dsh-h-portrait', 'data-window': portrait.window },
           h('div', { className: 'dsh-h-empty' },
             h('div', { style: { fontWeight: 600 } }, tr(portrait.windowLabel) + ' · ' + portrait.startDate + ' → ' + portrait.endDate),
@@ -2292,31 +2583,32 @@ window.__ModuleLoader__.load({
             ) : null,
           ),
           portrait.coverage.daysWithData > 0 ? h('div', { className: 'dsh-h-empty' },
-            h(RhythmChart, {
+            h(MemoRhythmChart, {
+              lang: I18N.lang,
               mode: 'window', hours: portrait.rhythm.hourlyActiveMs, hourlyDays: portrait.rhythm.hourlyDays,
               daysWithData: portrait.coverage.daysWithData, lateNightDays: portrait.rhythm.lateNightDays,
               title: (tr(portrait.windowLabel) || tr('窗口')) + tr('节律 · 24 小时'),
-              meta: portrait.rhythm.peakHours && portrait.rhythm.peakHours.length ? tr('峰值 ') + portrait.rhythm.peakHours.map((p) => p.label).join('、') : tr('暂无峰值'),
+              meta: portrait.rhythm.peakHours && portrait.rhythm.peakHours.length ? tr('峰值 ') + portrait.rhythm.peakHours.map((p) => p.label).join(tr('、')) : tr('暂无峰值'),
               footnote: portrait.rhythm.firstActiveHour !== null ? tr('活跃跨度 ') + String(portrait.rhythm.firstActiveHour).padStart(2, '0') + ':00–' + String(portrait.rhythm.lastActiveHour).padStart(2, '0') + tr(':59 · 小时合计 ') + fmtDur(portrait.totals.activeMs) : null,
             }),
           ) : null,
-          h(WeekHeatmap, { portrait }),
+          h(MemoWeekHeatmap, { portrait, lang: I18N.lang }),
           (portrait.coverage.daysWithData > 0 && ((portrait.categories && portrait.categories.length) || (portrait.apps && portrait.apps.length) || (portrait.projects && portrait.projects.length))) ? h('div', { className: 'dsh-h-empty' },
-            h('div', { className: 'dsh-h-segmented', role: 'tablist', 'aria-label': tr('画像结构维度') },
+            h('div', { className: 'dsh-h-segmented', role: 'group', 'aria-label': tr('画像结构维度') },
               [['category', tr('分类')], ['app', tr('应用')], ['project', tr('项目')]].map(([key, label]) => h('button', {
-                key: 'pdist-' + key, type: 'button', role: 'tab', 'aria-selected': distTab === key ? 'true' : 'false',
+                key: 'pdist-' + key, type: 'button', 'aria-pressed': distTab === key ? 'true' : 'false',
                 className: 'dsh-h-seg-btn' + (distTab === key ? ' is-active' : ''), onClick: () => setDistTab(key),
               }, label))),
             (() => {
               const items = distTab === 'app' ? (portrait.apps || []) : distTab === 'project' ? (portrait.projects || []) : (portrait.categories || [])
               const total = items.reduce((s, it) => s + vizNum(it && it.activeMs), 0)
-              return h(RankBars, { kind: distTab, items, totalMs: total, emptyText: tr('暂无明细'), ariaLabel: tr('画像结构排行') })
+              return h(MemoRankBars, { kind: distTab, items, totalMs: total, emptyText: tr('暂无明细'), ariaLabel: tr('画像结构排行'), lang: I18N.lang })
             })(),
             h('div', { className: 'dsh-h-viz-foot' }, tr('近 ') + (portrait.windowDays || 0) + tr(' 天快照已列条目的合计为分母（非全部活跃）；私有分类不进 AI；未归属项目可在设置「项目规则」补充。')),
           ) : null,
-          h(ExperimentDots, { experiments: portrait.experiments, dueCount: (data.experiments && Array.isArray(data.experiments.due) ? data.experiments.due.length : 0) }),
-          h(CalibrationCard, { date: data.date, portrait, onRefresh: () => setRefreshKey((k) => k + 1) }),
-          h(SelfReviewChart, { reviews: portrait.selfReviews || [] }),
+          h(MemoExperimentDots, { experiments: portrait.experiments, dueCount: (data.experiments && Array.isArray(data.experiments.due) ? data.experiments.due.length : 0), lang: I18N.lang }),
+          h(CalibrationCard, { date, portrait, onRefresh: () => setRefreshKey((k) => k + 1) }),
+          h(MemoSelfReviewChart, { reviews: portrait.selfReviews || [], lang: I18N.lang }),
           h('div', { className: 'dsh-h-empty' },
             h('div', { className: 'dsh-h-faint' }, tr('AI 画像叙述（可选 · 默认不调用）')),
             portrait.narrative && portrait.narrative.text ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
@@ -2361,13 +2653,30 @@ window.__ModuleLoader__.load({
       const lastKindLabels = { work: tr('连续使用提醒'), night: tr('夜间收工提醒'), test: tr('测试提醒'), report: tr('日报完成通知') }
       const lastKindLabel = lastKindLabels[rs.lastKind] || (rs.lastKind ? String(rs.lastKind) : tr('提醒'))
       const lastStateText = rs.lastAttemptAt
-        ? tr('最近一次提醒：') + lastKindLabel + ' · ' + fmtDateTime(rs.lastAttemptAt) + (rs.lastError ? tr('（发送失败：') + rs.lastError + '）' : '')
+        ? tr('最近一次提醒：') + lastKindLabel + ' · ' + fmtDateTime(rs.lastAttemptAt) + (rs.lastError ? tr('（发送失败：') + rs.lastError + tr('）') : '')
         : tr('还没有发送过提醒')
       const collectorAlive = Boolean(data.collector && data.collector.alive) && data.settings.enabled !== false
       const pauseUntilValue = draft ? (Number(draft.pauseUntil) || 0) : 0
       const pauseNow = pauseUntilValue > (Number(data.now) || Date.now())
       const storage = data.storage || {}
       const [confirmClear, setConfirmClear] = useState('')
+      const [confirmDerived, setConfirmDerived] = useState('')
+      const clearTriggerRefs = useRef({})
+      const clearConfirmRef = useRef(null)
+      const pendingClearFocusRef = useRef(null)
+      useEffect(() => {
+        if (confirmClear) {
+          const el = clearConfirmRef.current
+          if (el && typeof el.focus === 'function') { try { el.focus() } catch (e) { /* ignore */ } }
+          return
+        }
+        if (props.clearBusy) return
+        const pending = pendingClearFocusRef.current
+        if (!pending) return
+        pendingClearFocusRef.current = null
+        const target = clearTriggerRefs.current[pending]
+        if (target && typeof target.focus === 'function') { try { target.focus() } catch (e) { /* ignore */ } }
+      }, [confirmClear, props.clearBusy])
       const countJson = (text) => { try { const arr = JSON.parse(String(text || '[]')); return Array.isArray(arr) ? arr.length + tr(' 条') : tr('无效 JSON') } catch (e) { return tr('JSON 有误') } }
       const groupSummaries = {
         collection: (draft ? (draft.enabled ? (pauseNow ? tr('临时暂停至 ') + fmtDateTime(pauseUntilValue) : tr('采集中')) : tr('采集已暂停')) : tr('读取中')) + (draft ? tr(' · 自动日报 ') + (draft.autoAnalyze ? draft.analysisTime : tr('关')) : ''),
@@ -2634,33 +2943,41 @@ window.__ModuleLoader__.load({
             ),
             h('div', { className: 'dsh-h-actions' },
               confirmClear === 'today'
-                ? h(Button, { variant: 'danger', onClick: () => { props.onClearRaw('today'); setConfirmClear('') }, disabled: Boolean(props.clearBusy) }, props.clearBusy === 'today' ? tr('清理中…') : tr('再点一次确认删除今日原始记录'))
-                : h(Button, { variant: 'quiet', onClick: () => setConfirmClear('today'), disabled: Boolean(props.clearBusy) }, tr('删除今日原始记录')),
+                ? h(Button, { variant: 'danger', buttonRef: clearConfirmRef, onClick: () => { pendingClearFocusRef.current = 'today'; props.onClearRaw('today'); setConfirmClear('') }, disabled: Boolean(props.clearBusy) }, props.clearBusy === 'today' ? tr('清理中…') : tr('再点一次确认删除今日原始记录'))
+                : h(Button, { variant: 'quiet', buttonRef: (el) => { if (el) clearTriggerRefs.current.today = el; else delete clearTriggerRefs.current.today }, onClick: () => setConfirmClear('today'), disabled: Boolean(props.clearBusy) }, tr('删除今日原始记录')),
               confirmClear === 'all'
-                ? h(Button, { variant: 'danger', onClick: () => { props.onClearRaw('all'); setConfirmClear('') }, disabled: Boolean(props.clearBusy) }, props.clearBusy === 'all' ? tr('清理中…') : tr('再点一次确认删除全部原始记录'))
-                : h(Button, { variant: 'quiet', onClick: () => setConfirmClear('all'), disabled: Boolean(props.clearBusy) }, tr('删除全部原始记录')),
-              confirmClear ? h(Button, { variant: 'quiet', onClick: () => setConfirmClear(''), disabled: Boolean(props.clearBusy) }, tr('取消')) : null,
+                ? h(Button, { variant: 'danger', buttonRef: clearConfirmRef, onClick: () => { pendingClearFocusRef.current = 'all'; props.onClearRaw('all'); setConfirmClear('') }, disabled: Boolean(props.clearBusy) }, props.clearBusy === 'all' ? tr('清理中…') : tr('再点一次确认删除全部原始记录'))
+                : h(Button, { variant: 'quiet', buttonRef: (el) => { if (el) clearTriggerRefs.current.all = el; else delete clearTriggerRefs.current.all }, onClick: () => setConfirmClear('all'), disabled: Boolean(props.clearBusy) }, tr('删除全部原始记录')),
+              confirmClear ? h(Button, { variant: 'quiet', onClick: () => { pendingClearFocusRef.current = confirmClear; setConfirmClear('') }, disabled: Boolean(props.clearBusy) }, tr('取消')) : null,
             ),
             h('div', { className: 'dsh-h-faint' }, tr('删除只针对 raw/YYYY-MM-DD.jsonl 原始采样；日报、每日快照、设置与提醒状态都不会被删除。删除不可撤销，需要点两次确认。')),
+            h('div', { className: 'dsh-h-actions' },
+              confirmDerived === 'all'
+                ? h(Button, { variant: 'danger', onClick: () => { setConfirmDerived(''); props.onClearDerived() }, disabled: Boolean(props.derivedBusy) }, props.derivedBusy ? tr('派生数据清理中…') : tr('再点一次确认删除全部派生数据'))
+                : h(Button, { variant: 'quiet', onClick: () => setConfirmDerived('all'), disabled: Boolean(props.derivedBusy) }, tr('删除全部派生数据（日报 / 快照 / 叙述 / 目标 / 自评 / 实验）')),
+              confirmDerived ? h(Button, { variant: 'quiet', onClick: () => setConfirmDerived(''), disabled: Boolean(props.derivedBusy) }, tr('取消')) : null,
+            ),
+            h('div', { className: 'dsh-h-faint' }, tr('派生数据包括日报、每日快照、AI 画像叙述、目标、每周自评、小实验与日报分析状态；原始记录、设置与提醒状态不会被删除。删除不可撤销，需要点两次确认。')),
           ),
 
           (diag.initError || diag.tickError || diag.syncError)
-            ? h('div', { className: 'dsh-h-diag' }, [diag.initError ? tr('初始化：') + diag.initError : '', diag.tickError ? tr('调度：') + diag.tickError : '', diag.syncError ? tr('采集器：') + diag.syncError : ''].filter(Boolean).join('；'))
+            ? h('div', { className: 'dsh-h-diag' }, [diag.initError ? tr('初始化：') + diag.initError : '', diag.tickError ? tr('调度：') + diag.tickError : '', diag.syncError ? tr('采集器：') + diag.syncError : ''].filter(Boolean).join(tr('；')))
             : null,
           (diag.routeOk === false && diag.routeReason && diag.routeReason !== 'not-run')
             ? h('div', { className: 'dsh-h-diag' }, tr('面板接口状态：') + diag.routeReason)
             : null,
 
           h('div', { className: 'dsh-h-actions', style: { paddingTop: 12 } },
-            h(Button, { variant: 'primary', onClick: props.onSave, disabled: props.saving || !props.settingsDirty }, props.saving ? tr('保存中…') : tr('保存设置')),
+            h(Button, { variant: 'primary', onClick: props.onSave, disabled: props.saving || !props.settingsDirty, title: props.saving ? tr('保存中…') : !props.settingsDirty ? tr('没有未保存的修改') : undefined }, props.saving ? tr('保存中…') : tr('保存设置')),
             h(Button, {
               onClick: () => { props.onRevert(props.settings); props.onClearMessages() },
               disabled: props.saving || !props.settingsDirty,
+              title: props.saving ? tr('保存中…') : !props.settingsDirty ? tr('没有未保存的修改') : undefined,
             }, tr('撤销修改')),
             props.settingsDirty ? h('span', { className: 'dsh-h-faint' }, tr('有未保存的修改')) : null,
           ),
-          props.notice ? h('div', { className: 'dsh-h-save-feedback is-ok', role: 'status' }, props.notice) : null,
-          props.actionError ? h('div', { className: 'dsh-h-save-feedback is-error', role: 'alert' }, props.actionError) : null,
+          props.notice ? h('div', { className: 'dsh-h-save-feedback is-ok' }, props.notice) : null,
+          props.actionError ? h('div', { className: 'dsh-h-save-feedback is-error' }, props.actionError) : null,
 
           h('div', { className: 'dsh-h-foot', style: { paddingTop: 12 } },
             tr('所有原始记录只保存在这台电脑。不截屏、不记录按键、不读取剪贴板；生成日报时按上方「发给 AI 的标题档位」把聚合统计（以及脱敏标题或仅统计）交给 DSH 的模型服务；私有分类与勾选排除的未分类活动在送入 AI 前整体剔除。'),
@@ -2670,11 +2987,25 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /* Memoized chart components: shallow prop comparison avoids re-rendering
+     * expensive charts and hidden views on unrelated Panel state changes. */
+    const MemoStatGrid = React.memo(StatGrid)
+    const MemoRankBars = React.memo(RankBars)
+    const MemoRhythmChart = React.memo(RhythmChart)
+    const MemoWeeklyTrend = React.memo(WeeklyTrend)
+    const MemoActivityLanesChart = React.memo(ActivityLanesChart)
+    const MemoFocusBars = React.memo(FocusBars)
+    const MemoBaselineCompareChart = React.memo(BaselineCompareChart)
+    const MemoExperimentDots = React.memo(ExperimentDots)
+    const MemoSelfReviewChart = React.memo(SelfReviewChart)
+    const MemoWeekHeatmap = React.memo(WeekHeatmap)
+
     /* ---------------- panel ---------------- */
 
     function Panel() {
       useLang()
       const [view, setView] = useState('overview')
+      const [visitedViews, setVisitedViews] = useState({ overview: true })
       const [selectedDate, setSelectedDate] = useState(null)
       const [data, setData] = useState(null)
       const [loading, setLoading] = useState(true)
@@ -2684,6 +3015,7 @@ window.__ModuleLoader__.load({
       const [analyzing, setAnalyzing] = useState(false)
       const [saving, setSaving] = useState(false)
       const [settingsRev, setSettingsRev] = useState(0)
+      const [refreshRev, setRefreshRev] = useState(0)
       const [draft, setDraft] = useState(null)
       const [copied, setCopied] = useState(false)
       const [detailsOpen, setDetailsOpen] = useState(false)
@@ -2694,42 +3026,102 @@ window.__ModuleLoader__.load({
       const [experimentBusy, setExperimentBusy] = useState(false)
       const [exportBusy, setExportBusy] = useState('')
       const [clearBusy, setClearBusy] = useState('')
+      const [derivedBusy, setDerivedBusy] = useState(false)
       const [searchQuery, setSearchQuery] = useState('')
       const [searchResults, setSearchResults] = useState(null)
       const [searchError, setSearchError] = useState('')
       const [searchBusy, setSearchBusy] = useState(false)
       const dateRef = useRef(null)
-      const loadedOnceRef = useRef(false)
+      const mountedRef = useRef(true)
+      const loadedDateRef = useRef('')
       const loadSeqRef = useRef(0)
       const rootRef = useRef(null)
+      const searchTokenRef = useRef(0)
+      const searchAbortRef = useRef(null)
+      const previewTokenRef = useRef(0)
+      const previewAbortRef = useRef(null)
+      const analyzeAbortRef = useRef(null)
+      const reminderTimerRef = useRef(null)
+      const copiedTimerRef = useRef(null)
+      const revokeTimersRef = useRef([])
       dateRef.current = selectedDate
 
-      const load = useCallback(async (date, keepDate) => {
+      function cancelSearchRequest() {
+        searchTokenRef.current++
+        if (searchAbortRef.current) {
+          try { searchAbortRef.current.abort() } catch (e) { /* ignore */ }
+          searchAbortRef.current = null
+        }
+      }
+      function cancelPreviewRequest() {
+        previewTokenRef.current++
+        if (previewAbortRef.current) {
+          try { previewAbortRef.current.abort() } catch (e) { /* ignore */ }
+          previewAbortRef.current = null
+        }
+      }
+      function scheduleRevoke(url) {
+        const item = { url, timer: null }
+        item.timer = setTimeout(() => {
+          const idx = revokeTimersRef.current.indexOf(item)
+          if (idx >= 0) revokeTimersRef.current.splice(idx, 1)
+          try { URL.revokeObjectURL(url) } catch (ignore) { /* ignore */ }
+        }, 60000)
+        revokeTimersRef.current.push(item)
+      }
+
+      const load = useCallback(async (date) => {
         const seq = ++loadSeqRef.current
+        const requested = date || null
         try {
-          const res = await getOverview(date || undefined)
-          if (seq !== loadSeqRef.current) return // a newer request already took over; drop stale response
+          const res = await getOverview(requested || undefined)
+          if (seq !== loadSeqRef.current || !mountedRef.current) return // a newer request already took over; drop stale response
+          const current = dateRef.current || requested
+          // The response must belong to the currently selected date; never let an old date overwrite it.
+          if (current && (!res || res.date !== current)) return
+          if (requested && (!res || res.date !== requested)) return
           setData(res)
           setLoadError('')
-          if (!keepDate) setSelectedDate(res.date)
-          loadedOnceRef.current = true
+          loadedDateRef.current = res.date
+          if (!dateRef.current) {
+            dateRef.current = res.date
+            setSelectedDate(res.date)
+          }
         } catch (e) {
-          if (seq !== loadSeqRef.current) return
+          if (seq !== loadSeqRef.current || !mountedRef.current) return
           setLoadError(String((e && e.message) || e))
         } finally {
-          if (seq === loadSeqRef.current) setLoading(false)
+          if (seq === loadSeqRef.current && mountedRef.current) setLoading(false)
         }
       }, [])
 
+      useEffect(() => {
+        mountedRef.current = true
+        return () => {
+          mountedRef.current = false
+          loadSeqRef.current++
+          searchTokenRef.current++
+          previewTokenRef.current++
+          for (const controller of [searchAbortRef.current, previewAbortRef.current, analyzeAbortRef.current]) {
+            if (controller) { try { controller.abort() } catch (e) { /* ignore */ } }
+          }
+          searchAbortRef.current = null
+          previewAbortRef.current = null
+          analyzeAbortRef.current = null
+          if (reminderTimerRef.current) { clearTimeout(reminderTimerRef.current); reminderTimerRef.current = null }
+          if (copiedTimerRef.current) { clearTimeout(copiedTimerRef.current); copiedTimerRef.current = null }
+          for (const item of revokeTimersRef.current) {
+            clearTimeout(item.timer)
+            try { URL.revokeObjectURL(item.url) } catch (e) { /* ignore */ }
+          }
+          revokeTimersRef.current = []
+        }
+      }, [])
       useEffect(() => { void load(null) }, [load])
       useEffect(() => {
         if (!selectedDate) return
-        if (data && data.date === selectedDate && loadedOnceRef.current) {
-          // initial load already returned this date; avoid a duplicate immediate request
-          loadedOnceRef.current = false
-          return
-        }
-        void load(selectedDate, true)
+        if (loadedDateRef.current === selectedDate) return
+        void load(selectedDate)
       }, [selectedDate, load])
       useEffect(() => {
         if (data && draft === null) setDraft(pickDraft(data.settings))
@@ -2737,18 +3129,21 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         const t = setInterval(() => {
           if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
-          if (!analyzing && !saving) void load(dateRef.current || undefined, true)
+          if (!analyzing && !saving) void load(dateRef.current || undefined)
         }, 15000)
         return () => clearInterval(t)
       }, [load, analyzing, saving])
-      const activeDateKey = data ? data.date : ''
       useEffect(() => {
+        cancelSearchRequest()
+        cancelPreviewRequest()
         setPreview(null)
         setPreviewError('')
+        setPreviewLoading(false)
         setSearchQuery('')
         setSearchResults(null)
         setSearchError('')
-      }, [activeDateKey])
+        setSearchBusy(false)
+      }, [selectedDate])
 
       useEffect(() => {
         if (!notice) return undefined
@@ -2757,28 +3152,62 @@ window.__ModuleLoader__.load({
       }, [notice])
 
       const flash = useCallback((msg) => {
+        if (!mountedRef.current) return
         setNotice(msg)
         setActionError('')
       }, [])
 
+      const goDate = useCallback((next) => {
+        if (!next || dateRef.current === next) return
+        dateRef.current = next
+        loadSeqRef.current++
+        setLoadError('')
+        setNotice('')
+        setActionError('')
+        setSelectedDate(next)
+      }, [])
+
+      const currentDraft = React.useMemo(() => (data ? pickDraft(data.settings || {}) : null), [data])
+      const settingsDirty = React.useMemo(
+        () => Boolean(draft) && Boolean(currentDraft) && JSON.stringify(draft) !== JSON.stringify(currentDraft),
+        [draft, currentDraft],
+      )
+      // Warn before a page/plugin unload would silently discard unsaved settings edits.
+      useEffect(() => {
+        if (!settingsDirty || typeof window === 'undefined') return undefined
+        const onBeforeUnload = (event) => {
+          event.preventDefault()
+          event.returnValue = ''
+          return ''
+        }
+        window.addEventListener('beforeunload', onBeforeUnload)
+        return () => window.removeEventListener('beforeunload', onBeforeUnload)
+      }, [settingsDirty])
+
       function switchView(next) {
         setView(next)
+        setVisitedViews((prev) => (prev[next] ? prev : Object.assign({}, prev, { [next]: true })))
         if (rootRef.current) { try { rootRef.current.scrollTop = 0 } catch (ignore) { /* ignore */ } }
       }
 
       async function handleAnalyze() {
         if (!data || analyzing) return
         const target = data.date
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+        analyzeAbortRef.current = controller
         setAnalyzing(true); setActionError(''); setNotice('')
         try {
-          await postJson('/analyze', { date: target, force: true })
+          await postJson('/analyze', { date: target, force: true }, Object.assign({ long: true }, controller ? { signal: controller.signal } : {}))
+          if (!mountedRef.current) return
           flash(tr('日报已生成'))
-          if (dateRef.current === null || dateRef.current === target) await load(target, true)
+          await load(dateRef.current || target)
         } catch (e) {
+          if (!mountedRef.current || isAbortError(e)) return
           setActionError(String((e && e.message) || e))
-          if (dateRef.current === null || dateRef.current === target) await load(target, true)
+          try { await load(dateRef.current || target) } catch (ignore) { /* ignore */ }
         } finally {
-          setAnalyzing(false)
+          if (analyzeAbortRef.current === controller) analyzeAbortRef.current = null
+          if (mountedRef.current) setAnalyzing(false)
         }
       }
 
@@ -2814,16 +3243,19 @@ window.__ModuleLoader__.load({
             projectRules: parseJsonArrayText(draft.projectRulesText, tr('项目规则')),
             agentToolsEnabled: Boolean(draft.agentToolsEnabled),
           })
+          if (!mountedRef.current) return
           setDraft(pickDraft(res.settings))
+          cancelPreviewRequest()
           setPreview(null)
           setSettingsRev((k) => k + 1)
           flash(res.settings.enabled ? tr('设置已保存，采集已开启') : tr('设置已保存，采集已暂停'))
-          await load(data ? data.date : undefined, true)
+          await load(dateRef.current || (data && data.date) || undefined)
         } catch (e) {
+          if (!mountedRef.current) return
           setActionError(String((e && e.message) || e))
-          try { await load(data ? data.date : undefined, true) } catch (ignore) { /* ignore */ }
+          try { await load(dateRef.current || (data && data.date) || undefined) } catch (ignore) { /* ignore */ }
         } finally {
-          setSaving(false)
+          if (mountedRef.current) setSaving(false)
         }
       }
 
@@ -2832,12 +3264,17 @@ window.__ModuleLoader__.load({
         setReminderTesting(true); setActionError(''); setNotice('')
         try {
           await postJson('/reminders/test', {})
+          if (!mountedRef.current) return
           flash(tr('测试提醒已排队，最多约 5 秒后出现；若没看到，请检查 Windows 通知 / 专注助手设置'))
-          setTimeout(() => { void load(dateRef.current || undefined, true) }, 7000)
+          if (reminderTimerRef.current) clearTimeout(reminderTimerRef.current)
+          reminderTimerRef.current = setTimeout(() => {
+            reminderTimerRef.current = null
+            if (mountedRef.current) void load(dateRef.current || undefined)
+          }, 7000)
         } catch (e) {
-          setActionError(String((e && e.message) || e))
+          if (mountedRef.current) setActionError(String((e && e.message) || e))
         } finally {
-          setReminderTesting(false)
+          if (mountedRef.current) setReminderTesting(false)
         }
       }
 
@@ -2846,12 +3283,13 @@ window.__ModuleLoader__.load({
         setExperimentBusy(true); setActionError(''); setNotice('')
         try {
           const res = await postJson('/experiments/adopt', { text, sourceDate: data.date })
+          if (!mountedRef.current) return
           flash(res.duplicate ? tr('这个小实验已经采纳过了') : tr('已设为小实验，次日会提醒你反馈'))
-          await load(data.date, true)
+          await load(dateRef.current || data.date)
         } catch (e) {
-          setActionError(String((e && e.message) || e))
+          if (mountedRef.current) setActionError(String((e && e.message) || e))
         } finally {
-          setExperimentBusy(false)
+          if (mountedRef.current) setExperimentBusy(false)
         }
       }
 
@@ -2860,12 +3298,13 @@ window.__ModuleLoader__.load({
         setExperimentBusy(true); setActionError(''); setNotice('')
         try {
           await postJson('/experiments/resolve', { id, result })
+          if (!mountedRef.current) return
           flash(result === 'tried' ? tr('已记录：试了') : result === 'skipped' ? tr('已记录：没试') : tr('已改到明天'))
-          await load(data.date, true)
+          await load(dateRef.current || data.date)
         } catch (e) {
-          setActionError(String((e && e.message) || e))
+          if (mountedRef.current) setActionError(String((e && e.message) || e))
         } finally {
-          setExperimentBusy(false)
+          if (mountedRef.current) setExperimentBusy(false)
         }
       }
 
@@ -2875,14 +3314,16 @@ window.__ModuleLoader__.load({
         setSaving(true); setActionError(''); setNotice('')
         try {
           const res = await postJson('/settings', { pauseUntil: until })
+          if (!mountedRef.current) return
           setDraft((prev) => prev ? Object.assign({}, prev, { pauseUntil: res.settings.pauseUntil }) : pickDraft(res.settings))
           flash(until > 0 ? tr('采集已临时暂停至 ') + fmtDateTime(until) + tr('，到时自动恢复') : tr('已恢复采集'))
-          await load(data.date, true)
+          await load(dateRef.current || data.date)
         } catch (e) {
+          if (!mountedRef.current) return
           setActionError(String((e && e.message) || e))
-          try { await load(data.date, true) } catch (ignore) { /* ignore */ }
+          try { await load(dateRef.current || data.date) } catch (ignore) { /* ignore */ }
         } finally {
-          setSaving(false)
+          if (mountedRef.current) setSaving(false)
         }
       }
 
@@ -2890,7 +3331,8 @@ window.__ModuleLoader__.load({
         if (!data || exportBusy) return
         setExportBusy(kind); setActionError(''); setNotice('')
         try {
-          const res = await request('/data/export?kind=' + encodeURIComponent(kind))
+          const res = await request('/data/export?kind=' + encodeURIComponent(kind), { timeoutMs: 120000 })
+          if (!mountedRef.current) return
           const blob = new Blob([JSON.stringify(res, null, 2)], { type: 'application/json' })
           if (!URL.createObjectURL) throw new Error(tr('当前环境不支持下载'))
           const url = URL.createObjectURL(blob)
@@ -2900,12 +3342,12 @@ window.__ModuleLoader__.load({
           document.body.appendChild(a)
           a.click()
           a.remove()
-          setTimeout(() => { try { URL.revokeObjectURL(url) } catch (ignore) { /* ignore */ } }, 1000)
+          scheduleRevoke(url)
           flash(kind === 'reports' ? tr('已开始下载全部日报 JSON（共 ') + (res.count || 0) + tr(' 份）') : kind === 'research' ? tr('已开始下载匿名研究数据 JSON（含处理后采样）') : tr('已开始下载设置 JSON'))
         } catch (e) {
-          setActionError(tr('导出失败：') + String((e && e.message) || e))
+          if (mountedRef.current) setActionError(tr('导出失败：') + String((e && e.message) || e))
         } finally {
-          setExportBusy('')
+          if (mountedRef.current) setExportBusy('')
         }
       }
 
@@ -2914,12 +3356,28 @@ window.__ModuleLoader__.load({
         setClearBusy(scope); setActionError(''); setNotice('')
         try {
           const res = await postJson('/data/clear-raw', { scope })
+          if (!mountedRef.current) return
           flash(res.count > 0 ? tr('已删除 ') + res.count + tr(' 个原始记录文件（日报 / 快照 / 设置保留）') : tr('没有可删除的原始记录'))
-          await load(data.date, true)
+          await load(dateRef.current || data.date)
         } catch (e) {
-          setActionError(String((e && e.message) || e))
+          if (mountedRef.current) setActionError(String((e && e.message) || e))
         } finally {
-          setClearBusy('')
+          if (mountedRef.current) setClearBusy('')
+        }
+      }
+
+      async function handleClearDerived() {
+        if (!data || derivedBusy) return
+        setDerivedBusy(true); setActionError(''); setNotice('')
+        try {
+          const res = await postJson('/data/clear-derived', { scope: 'all' })
+          if (!mountedRef.current) return
+          flash(res.count > 0 ? tr('已删除 ') + res.count + tr(' 项派生数据') : tr('没有可删除的派生数据'))
+          await load(dateRef.current || data.date)
+        } catch (e) {
+          if (mountedRef.current) setActionError(String((e && e.message) || e))
+        } finally {
+          if (mountedRef.current) setDerivedBusy(false)
         }
       }
 
@@ -2936,14 +3394,16 @@ window.__ModuleLoader__.load({
         setSaving(true); setActionError(''); setNotice('')
         try {
           const res = await postJson('/settings', { reminderMutedUntil: until })
+          if (!mountedRef.current) return
           setDraft((prev) => prev ? Object.assign({}, prev, { reminderMutedUntil: res.settings.reminderMutedUntil }) : pickDraft(res.settings))
           flash(until > 0 ? tr('提醒已静音至 ') + fmtDateTime(until) + tr('，可随时取消') : tr('已取消提醒静音'))
-          await load(data.date, true)
+          await load(dateRef.current || data.date)
         } catch (e) {
+          if (!mountedRef.current) return
           setActionError(String((e && e.message) || e))
-          try { await load(data.date, true) } catch (ignore) { /* ignore */ }
+          try { await load(dateRef.current || data.date) } catch (ignore) { /* ignore */ }
         } finally {
-          setSaving(false)
+          if (mountedRef.current) setSaving(false)
         }
       }
 
@@ -2952,28 +3412,49 @@ window.__ModuleLoader__.load({
         if (!data || searchBusy) return
         const q = String(searchQuery || '').trim()
         if (!q) { setSearchResults(null); setSearchError(''); return }
+        const targetDate = dateRef.current || data.date
+        cancelSearchRequest()
+        const token = searchTokenRef.current
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+        searchAbortRef.current = controller
         setSearchBusy(true); setSearchError('')
         try {
-          const res = await request('/search?date=' + encodeURIComponent(data.date) + '&q=' + encodeURIComponent(q))
+          const res = await request('/search?date=' + encodeURIComponent(targetDate) + '&q=' + encodeURIComponent(q), controller ? { signal: controller.signal } : undefined)
+          if (token !== searchTokenRef.current || !mountedRef.current || dateRef.current !== targetDate) return
           setSearchResults(res)
         } catch (e) {
+          if (isAbortError(e) || token !== searchTokenRef.current || !mountedRef.current || dateRef.current !== targetDate) return
           setSearchResults(null); setSearchError(String((e && e.message) || e))
         } finally {
-          setSearchBusy(false)
+          if (token === searchTokenRef.current && mountedRef.current) {
+            searchAbortRef.current = null
+            setSearchBusy(false)
+          }
         }
       }
 
       async function loadPreview() {
         if (!data || previewLoading) return
+        const targetDate = dateRef.current || data.date
+        cancelPreviewRequest()
+        const token = previewTokenRef.current
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+        previewAbortRef.current = controller
         setPreviewLoading(true); setPreviewError('')
         try {
-          const res = await request('/preview?date=' + encodeURIComponent(data.date))
+          const res = await request('/preview?date=' + encodeURIComponent(targetDate), controller ? { signal: controller.signal } : undefined)
+          if (token !== previewTokenRef.current || !mountedRef.current || dateRef.current !== targetDate) return
+          if (res && res.date && res.date !== targetDate) return
           setPreview(res)
         } catch (e) {
+          if (isAbortError(e) || token !== previewTokenRef.current || !mountedRef.current || dateRef.current !== targetDate) return
           setPreview(null)
           setPreviewError(String((e && e.message) || e))
         } finally {
-          setPreviewLoading(false)
+          if (token === previewTokenRef.current && mountedRef.current) {
+            previewAbortRef.current = null
+            setPreviewLoading(false)
+          }
         }
       }
 
@@ -2981,12 +3462,16 @@ window.__ModuleLoader__.load({
         try {
           const md = data && data.report && data.report.markdown
           if (!md) return
-          if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(md)
-          else throw new Error('clipboard unavailable')
+          await writeClipboardText(md)
+          if (!mountedRef.current) return
           setCopied(true)
-          setTimeout(() => setCopied(false), 1600)
+          if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current)
+          copiedTimerRef.current = setTimeout(() => {
+            copiedTimerRef.current = null
+            if (mountedRef.current) setCopied(false)
+          }, 1600)
         } catch (e) {
-          setActionError(tr('复制失败：') + String((e && e.message) || e))
+          if (mountedRef.current) setActionError(tr('复制失败：') + String((e && e.message) || e))
         }
       }
 
@@ -3013,11 +3498,15 @@ window.__ModuleLoader__.load({
       const reportData = data.report
       const analysis = data.analysis || {}
       const status = collectorStatus(data)
-      const dates = Array.isArray(data.dates) && data.dates.length ? data.dates : [data.today]
+      const effectiveDate = selectedDate || data.date
+      const pendingDate = Boolean(selectedDate && data.date !== selectedDate)
+      const dates = Array.isArray(data.dates) && data.dates.length ? data.dates.slice() : [data.today]
+      if (effectiveDate && !dates.includes(effectiveDate)) dates.push(effectiveDate)
+      dates.sort()
+      const minDate = dates[0] || ''
       const liveError = analysis.status === 'error' && analysis.error ? analysis.error : ''
       const hasEnough = Number(agg.activeMs) >= 60000
       const applyDraft = (patch) => setDraft(Object.assign({}, draft, patch))
-      const settingsDirty = draft && JSON.stringify(draft) !== JSON.stringify(pickDraft(settings))
       const diag = data.diagnostics || {}
       const pausedNow = Number(settings.pauseUntil) > (Number(data.now) || Date.now())
 
@@ -3033,15 +3522,34 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dsh-h-head-wrap' },
           h(Header, {
             status,
-            onRefresh: () => { setActionError(''); void load(data.date, true) },
+            onRefresh: () => {
+              setActionError(''); setLoadError('')
+              setRefreshRev((k) => k + 1)
+              void load(dateRef.current || data.date)
+            },
           }),
           h(DateBar, {
-            data,
+            date: effectiveDate,
+            today: data.today,
             dates,
-            onPrev: () => { setNotice(''); setActionError(''); setSelectedDate(addDayKey(data.date, -1)) },
-            onNext: () => { setNotice(''); setActionError(''); setSelectedDate(addDayKey(data.date, 1)) },
-            onPick: (value) => { setNotice(''); setActionError(''); setSelectedDate(value) },
-            onToday: () => { setNotice(''); setActionError(''); setSelectedDate(data.today) },
+            minDate,
+            pending: pendingDate,
+            onPrev: () => {
+              const cur = dateRef.current || data.date
+              if (!cur) return
+              const next = addDayKey(cur, -1)
+              if (minDate && next < minDate) return
+              goDate(next)
+            },
+            onNext: () => {
+              const cur = dateRef.current || data.date
+              if (!cur) return
+              const next = addDayKey(cur, 1)
+              if (next > data.today) return
+              goDate(next)
+            },
+            onPick: (value) => goDate(value),
+            onToday: () => goDate(data.today),
           }),
           pausedNow ? h('div', { className: 'dsh-h-banner', style: { marginTop: 10, borderColor: 'var(--dsh-h-warn)' } }, tr('采集临时暂停至 ') + fmtDateTime(settings.pauseUntil) + tr('（不写原始记录、自动提醒暂停；到时自动恢复）')) : null,
           loadError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', role: 'alert', style: { marginTop: 10 } }, tr('刷新失败：') + loadError) : null,
@@ -3053,27 +3561,29 @@ window.__ModuleLoader__.load({
           }, h('span', null, t.label), t.badge ? h('span', { className: 'dsh-h-tab-badge' }, t.badge) : null))),
         ),
 
-        h('div', { className: 'dsh-h-view', 'data-view': 'overview', style: { display: view === 'overview' ? 'flex' : 'none' } },
-          h(StatGrid, { agg }),
+        visitedViews.overview ? h('div', { className: 'dsh-h-view', 'data-view': 'overview', style: { display: view === 'overview' ? 'flex' : 'none' } },
+          h(MemoStatGrid, { agg, lang: I18N.lang }),
           h('div', { className: 'dsh-h-card' },
-            h(RhythmChart, {
+            h(MemoRhythmChart, {
+              lang: I18N.lang,
               mode: 'day', hours: agg.hourly || [],
               nowHour: data.date === data.today && data.now ? new Date(data.now).getHours() : null,
               title: tr('今日节律 · 24 小时'), ariaLabel: tr('今日节律图：每小时活跃、空闲与切换'),
               footnote: tr('柱高 = 记录到的活跃 + 空闲时长（空白 = 无记录，不估算）；夜间列有浅底色；悬停/聚焦/点按柱子查看每小时明细。'),
             }),
           ),
-          h(WeeklyTrend, {
-            weekly: data.weekly, selectedDate: data.date,
-            onSelectDate: (d) => { setNotice(''); setActionError(''); setSelectedDate(d) },
+          h(MemoWeeklyTrend, {
+            weekly: data.weekly, selectedDate: effectiveDate,
+            onSelectDate: goDate,
+            lang: I18N.lang,
           }),
           h(ExperimentCard, {
             experiments: data.experiments, today: data.today,
             onResolve: handleResolveExperiment, busy: experimentBusy,
           }),
           h(DistributionCard, { agg }),
-          h(ActivityLanesChart, { agg, date: data.date, today: data.today, now: data.now }),
-          h(FocusBars, { agg }),
+          h(MemoActivityLanesChart, { agg, date: data.date, today: data.today, now: data.now, lang: I18N.lang }),
+          h(MemoFocusBars, { agg, lang: I18N.lang }),
           h(Section, { title: tr('搜索活动'), meta: tr('仅本机 · 不调用 AI') },
             h('form', { className: 'dsh-h-actions', onSubmit: handleSearch, style: { gap: 6 } },
               h('input', {
@@ -3081,7 +3591,7 @@ window.__ModuleLoader__.load({
                 placeholder: tr('搜索应用或标题关键词（例如 代码）'), value: searchQuery,
                 'aria-label': tr('搜索活动'), onChange: (e) => setSearchQuery(e.target.value),
               }),
-              h('button', { type: 'submit', className: 'dsh-h-btn', disabled: searchBusy || !String(searchQuery || '').trim() }, searchBusy ? tr('搜索中…') : tr('搜索')),
+              h('button', { type: 'submit', className: 'dsh-h-btn', disabled: searchBusy || !String(searchQuery || '').trim(), title: !String(searchQuery || '').trim() ? tr('请输入搜索关键词') : undefined }, searchBusy ? tr('搜索中…') : tr('搜索')),
             ),
             searchError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, tr('搜索失败：') + searchError) : null,
             searchResults ? (searchResults.matches.length === 0
@@ -3102,9 +3612,9 @@ window.__ModuleLoader__.load({
                 ))
               : h('div', { className: 'dsh-h-faint' }, tr('搜索当前日期（') + data.date + tr('）的应用名或窗口标题；只在本地匹配，不调用 AI，结果不会写盘。')),
           ),
-        ),
+        ) : null,
 
-        h('div', { className: 'dsh-h-view', 'data-view': 'ai', style: { display: view === 'ai' ? 'flex' : 'none' } },
+        visitedViews.ai ? h('div', { className: 'dsh-h-view', 'data-view': 'ai', style: { display: view === 'ai' ? 'flex' : 'none' } },
           h(ReportSection, {
             data, settings, reportData, analyzing, hasEnough, liveError,
             onAnalyze: handleAnalyze, detailsOpen,
@@ -3113,20 +3623,20 @@ window.__ModuleLoader__.load({
             onAdoptExperiment: handleAdoptExperiment, experimentBusy,
             preview, previewLoading, previewError, onOpenPreview: loadPreview, onReloadPreview: loadPreview,
           }),
-          h(BaselineCompareChart, { date: data.date }),
+          h(MemoBaselineCompareChart, { date: effectiveDate, refreshRev, lang: I18N.lang }),
           diag.modelTarget === null && !reportData ? h('div', { className: 'dsh-h-viz-foot' }, tr('提示：生成日报需要先在 DSH 里选择可用的模型。')) : null,
-        ),
+        ) : null,
 
-        h('div', { className: 'dsh-h-view', 'data-view': 'portrait', style: { display: view === 'portrait' ? 'flex' : 'none' } },
-          h(PortraitSection, { data, settingsRev }),
-        ),
+        visitedViews.portrait ? h('div', { className: 'dsh-h-view', 'data-view': 'portrait', style: { display: view === 'portrait' ? 'flex' : 'none' } },
+          h(PortraitSection, { data, settingsRev, refreshRev, date: effectiveDate }),
+        ) : null,
 
-        h('div', { className: 'dsh-h-view', 'data-view': 'settings', style: { display: view === 'settings' ? 'flex' : 'none' } },
+        visitedViews.settings ? h('div', { className: 'dsh-h-view', 'data-view': 'settings', style: { display: view === 'settings' ? 'flex' : 'none' } },
           h(SettingsSection, {
             data, settings, draft, diag, saving, settingsDirty, applyDraft, reminderTesting,
             onTestReminder: handleTestReminder, onMuteReminders: handleMuteReminders,
             onPauseCollection: handlePauseCollection, onExport: handleExport, exportBusy,
-            onClearRaw: handleClearRaw, clearBusy, onSave: handleSaveSettings,
+            onClearRaw: handleClearRaw, clearBusy, onClearDerived: handleClearDerived, derivedBusy, onSave: handleSaveSettings,
             onRevert: (s) => setDraft(pickDraft(s)),
             onClearMessages: () => { setActionError(''); setNotice('') },
             notice, actionError,
@@ -3137,7 +3647,7 @@ window.__ModuleLoader__.load({
               ? h('div', { style: { color: 'var(--dsh-h-error)', marginTop: 2 } }, tr('采集器同步失败：') + (data.collector.sync.error || ''))
               : null,
           ),
-        ),
+        ) : null,
       )
     }
 

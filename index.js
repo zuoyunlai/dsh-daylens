@@ -6,7 +6,7 @@ import path from 'node:path'
 import {
   resolveDataDir, ensureDirs, readEffectiveSettings, writeEffectiveSnapshot, readSamples,
   listReportDates, readReport, writeReport, readAnalysisState, writeAnalysisState, cleanupRaw,
-  atomicWrite, pathsOf, queueToastRequest,
+  atomicWrite, pathsOf, queueToastRequest, withFileLock,
 } from './lib/store.js'
 import { REMINDER_MESSAGES, REMINDER_MUTE_APPS_DEFAULT, shouldNotifyReportReady } from './lib/reminders.js'
 import { aggregateSamples } from './lib/aggregate.js'
@@ -96,20 +96,39 @@ function userMessage(text) {
   return { role: 'user', content: [{ type: 'text', text }] }
 }
 
+const MAX_AUTO_ATTEMPTS = 3
+const MAX_MODEL_OUTPUT_CHARS = 256000
+
 async function withTimeoutAndAbort(factory, ms) {
   const ac = new AbortController()
   let timer = null
+  let cancel = null
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(() => {
       try { ac.abort(new Error('timeout')) } catch { /* ignore */ }
+      try { if (typeof cancel === 'function') cancel() } catch { /* ignore */ }
       reject(new Error(`模型调用超时（${Math.round(ms / 1000)} 秒）`))
     }, ms)
   })
+  const work = Promise.resolve().then(() => factory(ac.signal, (fn) => { cancel = typeof fn === 'function' ? fn : null }))
   try {
-    return await Promise.race([factory(ac.signal), timeout])
+    return await Promise.race([work, timeout])
   } finally {
     clearTimeout(timer)
+    if (ac.signal.aborted) {
+      try { if (typeof cancel === 'function') cancel() } catch { /* ignore */ }
+    }
   }
+}
+
+/** Create the host stream, expose its iterator for cancellation and collect bounded text. */
+function collectModelText(llm, request, timeoutMs) {
+  return withTimeoutAndAbort((signal, setCancel) => {
+    const stream = llm.stream({ ...request, signal })
+    const iterable = stream && typeof stream[Symbol.asyncIterator] === 'function' ? stream[Symbol.asyncIterator]() : stream
+    if (iterable && typeof iterable.return === 'function') setCancel(() => iterable.return())
+    return collectText(iterable, { maxChars: MAX_MODEL_OUTPUT_CHARS })
+  }, timeoutMs)
 }
 
 export function apply(ctx, config = {}) {
@@ -165,6 +184,16 @@ export function apply(ctx, config = {}) {
   }
   runtime.resolveTarget = resolveTarget
 
+  async function updateAnalysisState(mutator) {
+    const file = pathsOf(dataDir).analysisStateFile
+    return withFileLock(file, async () => {
+      const map = await readAnalysisState(dataDir)
+      mutator(map)
+      await writeAnalysisState(dataDir, map)
+      return map
+    })
+  }
+
   async function runAnalysis(date, { trigger = 'manual', force = false } = {}) {
     await ready
     if (!isValidDate(date)) throw httpError(400, '日期格式应为 YYYY-MM-DD')
@@ -183,10 +212,16 @@ export function apply(ctx, config = {}) {
         const target = resolveTarget()
         if (!target) throw httpError(503, '没有可用模型（解析不到当前模型选择）')
 
-        let stateMap = await readAnalysisState(dataDir)
-        const prevAutoAttempted = Boolean(stateMap[date]?.autoAttempted)
-        stateMap[date] = { status: 'running', at: Date.now(), trigger, autoAttempted: prevAutoAttempted || trigger === 'auto' }
-        await writeAnalysisState(dataDir, stateMap)
+        await updateAnalysisState((map) => {
+          const prev = map[date] || {}
+          const attempts = Number(prev.autoAttempts) || 0
+          map[date] = {
+            status: 'running', at: Date.now(), trigger,
+            autoAttempted: Boolean(prev.autoAttempted),
+            autoAttempts: trigger === 'auto' ? attempts + 1 : attempts,
+            ...(trigger === 'auto' ? { lastAutoAttemptAt: Date.now() } : (prev.lastAutoAttemptAt ? { lastAutoAttemptAt: prev.lastAutoAttemptAt } : {})),
+          }
+        })
 
         try {
           let baseline = null
@@ -208,15 +243,14 @@ export function apply(ctx, config = {}) {
           let lastError = null
           for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
             try {
-              raw = await withTimeoutAndAbort((signal) => collectText(llm.stream({
+              raw = await collectModelText(llm, {
                 provider: target.provider,
                 model: target.model,
                 messages: [userMessage(prompt)],
                 temperature: 0,
                 maxTokens: 8000,
-                signal,
                 ...(reasoningEffort ? { reasoningEffort } : {}),
-              })), timeoutMs)
+              }, timeoutMs)
               lastError = null
               break
             } catch (error) {
@@ -245,13 +279,15 @@ export function apply(ctx, config = {}) {
           let markdown = renderMarkdown(date, report, meta, payload)
           if (settings.redactLocalReports) markdown = redactMarkdown(markdown, settings)
           await writeReport(dataDir, date, { report, markdown, meta })
-          stateMap = await readAnalysisState(dataDir)
-          stateMap[date] = {
-            status: 'ok', at: Date.now(), trigger,
-            autoAttempted: Boolean(stateMap[date]?.autoAttempted) || trigger === 'auto',
-            provider: target.provider, model: target.model,
-          }
-          await writeAnalysisState(dataDir, stateMap)
+          await updateAnalysisState((map) => {
+            const prev = map[date] || {}
+            map[date] = {
+              status: 'ok', at: Date.now(), trigger,
+              autoAttempted: Boolean(prev.autoAttempted) || trigger === 'auto',
+              autoAttempts: Number(prev.autoAttempts) || 0,
+              provider: target.provider, model: target.model,
+            }
+          })
           // Let the always-on collector show the "daily report ready" notification on its next tick.
           if (shouldNotifyReportReady({ trigger, settings, now: Date.now() })) {
             try {
@@ -266,12 +302,14 @@ export function apply(ctx, config = {}) {
         } catch (error) {
           const message = String(error?.message || error).slice(0, 500)
           try {
-            stateMap = await readAnalysisState(dataDir)
-            stateMap[date] = {
-              status: 'error', at: Date.now(), error: message, trigger,
-              autoAttempted: Boolean(stateMap[date]?.autoAttempted) || trigger === 'auto',
-            }
-            await writeAnalysisState(dataDir, stateMap)
+            await updateAnalysisState((map) => {
+              const prev = map[date] || {}
+              map[date] = {
+                status: 'error', at: Date.now(), error: message, trigger,
+                autoAttempted: Boolean(prev.autoAttempted),
+                autoAttempts: Number(prev.autoAttempts) || 0,
+              }
+            })
           } catch { /* state write failure must not hide the original error */ }
           throw error
         }
@@ -286,7 +324,7 @@ export function apply(ctx, config = {}) {
 
   let portraitNarrativeRunning = false
   /** Manual-only optional AI narrative; receives the AI-safe portrait built by the API. */
-  async function runPortraitNarrative({ portrait, reflection = null }) {
+  async function runPortraitNarrative({ portrait, reflection = null, lang = 'zh' }) {
     await ready
     if (portraitNarrativeRunning) throw httpError(409, '画像叙述正在生成中，请稍候')
     portraitNarrativeRunning = true
@@ -296,7 +334,7 @@ export function apply(ctx, config = {}) {
       const target = resolveTarget()
       if (!target) throw httpError(503, '没有可用模型（解析不到当前模型选择）')
       const { settings } = await readEffectiveSettings(dataDir, config)
-      const prompt = buildPortraitNarrativePrompt(portrait, { reflection })
+      const prompt = buildPortraitNarrativePrompt(portrait, { reflection, lang: lang === 'en' ? 'en' : 'zh' })
       let reasoningEffort
       try {
         const info = await llm.resolveModelInfo?.(target.provider, target.model)
@@ -309,15 +347,14 @@ export function apply(ctx, config = {}) {
       let lastError = null
       for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
         try {
-          raw = await withTimeoutAndAbort((signal) => collectText(llm.stream({
+          raw = await collectModelText(llm, {
             provider: target.provider,
             model: target.model,
             messages: [userMessage(prompt)],
             temperature: 0.2,
             maxTokens: 2500,
-            signal,
             ...(reasoningEffort ? { reasoningEffort } : {}),
-          })), timeoutMs)
+          }, timeoutMs)
           lastError = null
           break
         } catch (error) {
@@ -365,8 +402,11 @@ export function apply(ctx, config = {}) {
       if (runtime.initError) return
       const { settings } = await readEffectiveSettings(dataDir, config)
       // Keep daily snapshots alive before raw cleanup removes old raw files.
-      await ensureDailyStats(dataDir, settings, { today: dayKey(), now: Date.now() }).catch(() => {})
-      if (Date.now() - runtime.lastCleanupAt > 3600e3) {
+      // Never delete raw if snapshot generation failed (would lose history permanently).
+      let statsOk = false
+      let stats = { days: {} }
+      try { stats = await ensureDailyStats(dataDir, settings, { today: dayKey(), now: Date.now() }); statsOk = true } catch { statsOk = false }
+      if (statsOk && Date.now() - runtime.lastCleanupAt > 3600e3) {
         runtime.lastCleanupAt = Date.now()
         await cleanupRaw(dataDir, settings.rawKeepDays).catch(() => {})
       }
@@ -378,13 +418,9 @@ export function apply(ctx, config = {}) {
       const stateMap = await readAnalysisState(dataDir)
       const reportDates = new Set(await listReportDates(dataDir))
 
-      async function hasActiveData(date) {
-        const raw = await readSamples(dataDir, date)
-        const agg = aggregateSamples(raw, { date, settings, sampleIntervalMs: settings.sampleIntervalMs })
-        return agg.activeMs >= 60000
-      }
-      const activeToday = await hasActiveData(today).catch(() => false)
-      const activeYesterday = today !== yesterday ? await hasActiveData(yesterday).catch(() => false) : false
+      // Use the just-refreshed snapshots instead of re-reading/aggregating raw twice more per tick.
+      const activeToday = (Number(stats.days[today]?.activeMs) || 0) >= 60000
+      const activeYesterday = today !== yesterday && (Number(stats.days[yesterday]?.activeMs) || 0) >= 60000
 
       const targets = autoAnalysisTargets({
         today,
@@ -393,7 +429,10 @@ export function apply(ctx, config = {}) {
         analysisTime: settings.analysisTime,
         autoAnalyze: settings.autoAnalyze,
         isDone: (d) => reportDates.has(d),
-        autoAttempted: (d) => Boolean(stateMap[d]?.autoAttempted),
+        autoAttempted: (d) => {
+          const st = stateMap[d]
+          return Boolean(st?.autoAttempted) || Number(st?.autoAttempts || 0) >= MAX_AUTO_ATTEMPTS
+        },
         hasActiveData: (d) => (d === today ? activeToday : d === yesterday ? activeYesterday : false),
       })
       for (const target of targets) {

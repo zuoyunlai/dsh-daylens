@@ -26,7 +26,6 @@
     "cordis.patch.yml",
     "icon.svg",
     "locale",
-    "docs",
     "README.md"
   ],
   "dependencies": {},
@@ -62,7 +61,7 @@
     },
     "disclosure": {
       "endpoints": [],
-      "llmEgress": "仅生成日报时（默认每天 22:00 一次，或手动“立即分析”）：把当天的聚合统计（应用时长、切换次数、专注时段、按小时活跃分钟）与脱敏后的窗口标题（去掉 URL 参数、邮箱、长 Token）交给宿主 llm 服务做一次调用，provider/model 跟随当前模型或插件配置；不写死任何第三方地址，不上传原始采样。",
+      "llmEgress": "两类触发都会把数据交给宿主 llm 服务，provider/model 跟随当前模型或插件配置，不写死任何第三方地址，不上传原始采样：(1) 生成 AI 日报时（默认每天 22:00 一次，或手动“立即分析/重新分析”；瞬态失败按 llmMaxRetries 最多重试）：发送当天聚合统计（应用时长、切换次数、专注时段、按小时活跃分钟）与脱敏后的窗口标题（当 aiTitleMode=redacted；去掉 URL 参数、邮箱、长 Token）；(2) 用户手动点击“生成 AI 画像叙述”时：发送 AI 可见画像汇总（无标题、无私有分类/样本时间）以及 active 目标文本、已完成目标数、本周/区间自评（精力、满意度、复盘文本）——均为用户主动填写的主观自述。",
       "retention": "原始采样在 ~/.dsh/dsh-habit/raw，默认保留 14 天（可配 0=永久）；日报在 reports/，不自动删除。排除名单命中的应用/窗口从不写入；不截屏、不记录按键或剪贴板。",
       "systemPrompt": "不注入任何系统提示。",
       "background": "安装并启用后，会在当前用户目录部署 PowerShell 采集器，并在 HKCU Run 注册 DSH-Habit-Collector 开机自启；在面板关闭采集开关会移除自启并停止采集器。"
@@ -76,7 +75,6 @@
     "activity",
     "productivity"
   ],
-  "license": "MIT",
   "scripts": {
     "test": "node --test --test-isolation=none tests/*.test.mjs",
     "check": "node --check index.js && node --check client.js && node --check lib/api.js && node --check lib/aggregate.js && node --check lib/analyze.js && node --check lib/store.js && node --check lib/collector-control.js && node --check lib/dates.js && node --check lib/schedule.js && node --check lib/categories.js && node --check lib/privacy.js && node --check lib/retry.js && node --check lib/ai-context.js && node --check lib/reminders.js && node --check lib/snapshots.js && node --check lib/weekly.js && node --check lib/baseline.js && node --check lib/experiments.js && node --check lib/category-workbench.js && node --check lib/search.js && node --check lib/aliases.js && node --check lib/agent-view.js && node --check lib/agent-tool.js && node --check lib/portrait.js && node --check lib/portrait-narrative.js && node --check lib/projects.js && node --check lib/goals.js && node --check lib/self-reviews.js && node --check lib/research-export.js"
