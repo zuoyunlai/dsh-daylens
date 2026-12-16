@@ -98,6 +98,14 @@ test('buildPortrait(week): totals, focus, rhythm, night usage, categories/apps a
   assert.ok(p.observations.some((s) => s.includes('Code 67%')))
   assert.ok(p.observations.some((s) => s.includes('试了 1 次、没试 1 次')))
 
+  // English observations (opt-in via lang='en'); default stays Chinese for existing callers/tests.
+  const pEn = buildPortrait({ days, experimentsStore, endDate: END, window: 'week', now: 123, lang: 'en' })
+  assert.ok(pEn.observations.some((s) => s.includes('records on 2/7 days')))
+  assert.ok(pEn.observations.some((s) => s.includes('Focus blocks:')))
+  assert.ok(pEn.observations.some((s) => s.includes('check-ins in this range')))
+  assert.ok(pEn.observations.every((s) => !/[\u4e00-\u9fff]/.test(s)))
+  assert.ok(p.observations.some((s) => s.includes('2/7 天有记录')))
+
   // month window includes 2026-12-01 (28 days ending 2026-12-16 start at 2026-11-19)
   const m = buildPortrait({ days, experimentsStore, endDate: END, window: 'month', now: 123 })
   assert.equal(m.windowDays, 28)

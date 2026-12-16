@@ -7,6 +7,590 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const { useState, useEffect, useCallback, useRef } = React
 
+    /* ------------------------------------------------------------------
+     * i18n: UI strings follow the DSH host locale (zh / en) via the
+     * optional `locale` service. Source strings are Simplified Chinese;
+     * the English table is keyed by the exact source fragment so wrapped
+     * dynamic concatenations stay individually translatable. Missing host
+     * locale falls back to Chinese; unknown host locales fall back to English.
+     * ------------------------------------------------------------------ */
+    const I18N = { lang: 'zh', service: null, listeners: new Set(), missing: new Set() }
+    const EN =     {
+      "无法连接插件后端：": "Cannot connect to the plugin backend: ",
+      " 秒": " s",
+      " 分钟": " min",
+      " 小时 ": " h ",
+      " 分": " min",
+      "分": "m",
+      "时": "h",
+      " JSON 解析失败：": " JSON parse failed: ",
+      " 必须是 JSON 数组": " must be a JSON array",
+      "应用别名格式应为「原进程名 => 显示名」：": "Alias format must be \"process name => display name\": ",
+      "应用别名两侧都不能为空：": "Alias both sides must be non-empty: ",
+      "已暂停": "Paused",
+      "临时暂停": "Temporarily paused",
+      "仅支持 Windows": "Windows only",
+      "采集中": "Collecting",
+      "采集器未启动": "Collector not running",
+      "启动中…": "Starting…",
+      "等待心跳": "Waiting for heartbeat",
+      "采集器目前只支持 Windows 桌面端。": "The collector currently supports Windows desktop only.",
+      "采集已暂停：采集器已停止，开机自启已移除。": "Collection paused: the collector is stopped and autostart is removed.",
+      "采集已临时暂停至 ": "Collection temporarily paused until ",
+      "；到时自动恢复（不停止采集器）。": "; resumes automatically (collector stays running).",
+      "采集器运行中": "Collector running",
+      "心跳 ": "Heartbeat ",
+      " 秒前": "s ago",
+      "采集器未运行": "Collector not running",
+      "采集器启动中": "Collector starting",
+      "开机自启已关闭": "Autostart off",
+      "电脑习惯": "Computer habits",
+      "刷新": "Refresh",
+      "刷新数据": "Refresh data",
+      "日期切换": "Change date",
+      "前一天": "Previous day",
+      "选择日期": "Choose date",
+      "今天 · ": "Today · ",
+      "后一天": "Next day",
+      "回到今天": "Back to today",
+      "活跃时长": "Active time",
+      "应用切换": "App switches",
+      " 次": "",
+      "平均连续 ": "Avg run ",
+      "空闲 / 离开": "Idle / away",
+      "最长专注": "Longest focus",
+      "这一天还没有节律记录": "No rhythm data for this day yet",
+      "开启采集后，每个小时的使用时长会出现在这里。": "Once collection is on, hourly usage appears here.",
+      " · 累计活跃 ": " · Total active ",
+      " · 日均 ": " · Daily avg ",
+      " · 来自 ": " · from ",
+      " 天小时明细": " days with hourly detail",
+      " · 活跃 ": " · Active ",
+      " · 空闲 ": " · Idle ",
+      " · 切换 ": " · Switches ",
+      "峰值 ": "Peak ",
+      "无活跃记录": "No active records",
+      "累计活跃 ": "Total active ",
+      " · 小时明细来自 ": " · hourly detail from ",
+      "活跃 ": "Active ",
+      " · 活跃占记录 ": " · Active share of recorded ",
+      "今日节律 · 24 小时": "Today's rhythm · 24 hours",
+      "24 小时节律图": "24-hour rhythm chart",
+      "活跃": "Active",
+      "累计活跃": "Total active",
+      "空闲": "Idle",
+      "切换": "Switches",
+      "夜间 22–06": "Night 22–06",
+      "夜间（22:00–06:00）活跃 ": "Night (22:00–06:00) active ",
+      "，占小时明细活跃的 ": ", of hourly-detail active time ",
+      " · 深夜活跃日（≥30 分钟）": " · late nights (≥30 min) ",
+      "暂无明细": "No details",
+      "（未知应用）": "(unknown app)",
+      "（未命名）": "(unnamed)",
+      "私有 · 不进 AI": "Private · no AI",
+      "未分类": "Uncategorized",
+      "未归属": "Unassigned",
+      " 个标题": " titles",
+      "其他（": "Other (",
+      " 项）": ")",
+      "排行明细": "Ranking details",
+      "应用": "Apps",
+      "这一天还没有应用记录。": "No app records for this day yet.",
+      "前 7 项 + 其他；按活跃总时长占比；空档不估算。": "Top 7 + Other; share of total active time; gaps are not estimated.",
+      "分类": "Categories",
+      "还没有分类统计。": "No category stats yet.",
+      "按本机分类规则匹配；private 分类不进 AI；未分类可在下方设置「分类规则工作台」补充。": "Matched by local category rules; private categories never go to AI; add rules for Uncategorized in Settings → Category workbench.",
+      "项目": "Projects",
+      "还没有项目记录。": "No project records yet.",
+      "按设置「项目规则」匹配；未归属的时间可到下方设置「规则 → 项目规则」里补充映射。": "Matched by Settings → Project rules; add mappings for unassigned time there.",
+      "时间分布": "Time distribution",
+      "应用 / 分类 / 项目": "Apps / Categories / Projects",
+      "时间分布维度": "Time distribution dimension",
+      "活动时间带": "Activity timeline",
+      "仅本机": "Local only",
+      "这一天还没有主要活动片段。": "No main activity segments for this day yet.",
+      "显示活跃前 ": "Showing top ",
+      " 的应用 · 共 ": " apps by active time · ",
+      " 段": " segments",
+      "（按开始时间显示前 ": " (showing first ",
+      " 段 / 共 ": " by start time / ",
+      "活跃范围 ": "Active range ",
+      "活动时间带图": "Activity timeline chart",
+      "现在 ": "Now ",
+      " · 项目：": " · Project: ",
+      "活动片段（按应用分泳道）": "Activity segments (lanes by app)",
+      "现在": "Now",
+      "每段 = 同一应用同一窗口标题的连续活跃；空白 = 无记录或空闲，不做估算；标题只在本机显示。": "Each segment = continuous activity for the same app + title; gaps = no record or idle, not estimated; titles stay local.",
+      "查看前 ": "Show first ",
+      " 段文字明细": " segments as text",
+      "专注块 Top 5": "Top 5 focus blocks",
+      "本机": "Local",
+      "这一天还没有连续的专注块。": "No focus blocks for this day yet.",
+      "共 ": "Total ",
+      " 块": " blocks",
+      "最长专注块排行": "Longest focus blocks",
+      " · 占当日活跃 ": " · of daily active ",
+      "专注块 = 同一应用连续活跃（相邻采样间隔 ≤1.5×采样周期；标题变化不打断）· 平均 ": "Focus block = continuous activity in the same app (samples ≤1.5× interval apart; title changes don't break it) · Avg ",
+      " · 中位 ": " · Median ",
+      "近 7 天趋势": "7-day trend",
+      "本机 · 不含 AI": "Local · no AI",
+      "最近 7 天还没有可用数据。": "No usable data for the last 7 days yet.",
+      " 周": " ",
+      " · 无记录": " · no records",
+      " 次 · 最长专注 ": " switches · longest focus ",
+      "近 7 天 ": "Last 7 days ",
+      "（按 ": " (from ",
+      " 天有记录）": " days with records)",
+      " · 较前 7 天 ": " · vs previous 7 days ",
+      " · 前 7 天无记录，暂不可比": " · previous 7 days had no data; not comparable",
+      "近 7 天活跃、最长专注与切换趋势图": "7-day active time, longest focus and switches chart",
+      "周": "",
+      "活跃总时长": "Total active time",
+      "最长专注块": "Longest focus block",
+      "日均 ": "Daily avg ",
+      "较前 7 天 ": "vs previous 7 days ",
+      "前 7 天无记录，暂不可比": "No records in previous 7 days; not comparable",
+      "最活跃：": "Busiest: ",
+      " 次切换": " switches",
+      "浅柱 = 活跃总时长，深柱 = 其中最长专注块，点 = 切换次数；点击柱子可切换日期；基于每日聚合快照（raw 轮转后仍保留），只在本机统计。": "Light bar = total active time, solid bar = longest focus block, dot = switches; click a bar to switch dates; based on daily snapshots (kept after raw rotation), local only.",
+      "小实验待反馈": "Experiment check-in",
+      " 的小实验 · 昨天日报里答应的": " experiment · promised in yesterday's report",
+      "试了": "Tried",
+      "没试": "Skipped",
+      "改天": "Later",
+      "展开全文": "Show full text",
+      "证据：": "Evidence: ",
+      "展开全部 ": "Show all ",
+      " 条建议": " suggestions",
+      "明天试一件事": "Try one thing tomorrow",
+      "已反馈：试了": "Check-in: tried",
+      "已反馈：没试": "Check-in: skipped",
+      "已设为小实验（": "Added as experiment (",
+      " 反馈）": " check-in)",
+      "设为次日的小实验": "Add as next-day experiment",
+      "专注时段、干扰与完整日报": "Focus periods, distractions and full report",
+      "专注时段": "Focus periods",
+      "干扰与碎片": "Distractions & fragments",
+      "Markdown 原文": "Markdown source",
+      "生成于 ": "Generated at ",
+      "模型 ": "Model ",
+      "复制 Markdown": "Copy Markdown",
+      "查看将发送给 AI 的数据": "View data sent to AI",
+      "读取中…": "Loading…",
+      "预览失败：": "Preview failed: ",
+      "重试读取预览": "Retry preview",
+      "日期 ": "Date ",
+      " · 完整提示词共 ": " · Full prompt: ",
+      " 字符（与「立即分析」使用同一个构建函数，预览不会调用模型）": " characters (same builder as Analyze; preview never calls the model)",
+      "标题：": "Titles: ",
+      "脱敏": "redacted",
+      "未分类：": "Uncategorized: ",
+      "按规则进入": "included by rule",
+      "隐私扣除 ": "Privacy withheld ",
+      "导出/活跃 ": "Exported/active ",
+      "应用 ": "Apps ",
+      " 项": "",
+      "分类 ": "Categories ",
+      "项目 ": "Projects ",
+      "片段 ": "Segments ",
+      "实验反馈 ": "Experiment feedback ",
+      " 条": "",
+      "重新读取预览": "Reload preview",
+      "查看将发送的聚合 JSON": "View aggregate JSON to be sent",
+      "完整提示词": "Full prompt",
+      "读取预览": "Load preview",
+      "内容按当前隐私设置实时生成，不会调用模型。": "Generated live from current privacy settings; the model is not called.",
+      "与 AI 基线对比": "Compare with AI baseline",
+      "AI 可见口径 · 不调用模型": "AI-visible scope · no model call",
+      "读取 AI 可见基线…": "Loading AI-visible baseline…",
+      "基线暂不可用：": "Baseline unavailable: ",
+      "重试读取基线": "Retry baseline",
+      "过去 7 天还没有 AI 可见的基线数据。": "No AI-visible baseline data for the previous 7 days yet.",
+      "平均专注块": "Avg focus block",
+      "今日 AI 可见活跃 ": "Today's AI-visible active ",
+      " · 基线基于 ": " · baseline from ",
+      " 天（前 7 个日历日，不含所选日）· 与概览的本机全量口径不同": " days (previous 7 calendar days, excluding selected day) · differs from local totals in Overview",
+      "今天": "Today",
+      "昨日": "Yesterday",
+      "7 日均": "7-day avg",
+      "今天 ": "Today ",
+      "前 7 天每日 AI 可见活跃（分钟）": "Previous 7 days daily AI-visible active (minutes)",
+      "本图只读 AI 可见数字（私有分类与按设置排除的未分类不进此图），不是本机全量；基线 = 前 7 个日历日中 AI 可见且有数据的天，昨日/7 日均值各条独立显示。": "This chart reads only AI-visible numbers (private categories and excluded uncategorized stay out), not local totals; baseline = days with AI-visible data in the previous 7 calendar days; Yesterday and 7-day avg are shown independently.",
+      "AI 日报与建议": "AI daily report & suggestions",
+      "这一天的活跃记录不足 1 分钟，无法分析": "Less than 1 minute of activity recorded for this day; cannot analyze",
+      "立即分析": "Analyze now",
+      "模型正在阅读这一天的统计上下文（按你的隐私设置生成），通常需要几十秒…": "The model is reading this day's aggregated context (built with your privacy settings); this usually takes a few dozen seconds…",
+      "自动/上次分析失败：": "Auto/last analysis failed: ",
+      "重试分析": "Retry analysis",
+      "这一天还没有日报。": "No report for this day yet.",
+      "这一天还没有可分析的活跃记录。": "No analyzable activity recorded for this day yet.",
+      "每天 ": "Every day at ",
+      " 自动生成；现在也可以点右上角“立即分析”。": " (auto-generated); you can also click “Analyze now” at the top right.",
+      "自动分析已关闭；需要时点右上角“立即分析”。": "Automatic analysis is off; click “Analyze now” at the top right when needed.",
+      "重新分析失败，下面是上一次的日报：": "Re-analysis failed; below is the previous report: ",
+      "今天没有未分类活动（按当前规则）——无需补充规则。": "No uncategorized activity on this day under current rules — nothing to add.",
+      "请填写分类名与正则表达式": "Please provide a category name and regex",
+      "分类规则": "Category rules",
+      "这条规则已经在草稿里了": "This rule is already in the draft",
+      "已加入分类规则草稿 —— 点下方「保存设置」后生效": "Added to category rule draft — click “Save settings” below to apply",
+      "分类规则工作台 · 未分类 Top 应用（": "Category rule workbench · top uncategorized apps (",
+      "当前未分类 ": "Currently uncategorized ",
+      "%）；选中应用后填写分类名并试算，结果只在当前日期回放、不会调用 AI。": "%); pick an app, enter a category name and dry-run; results only replay the selected day and never call AI.",
+      "新分类名（用 > 分层，例如 工作 > 开发）": "New category name (use > for hierarchy, e.g. Work > Development)",
+      "工作 > 开发": "Work > Development",
+      "匹配正则（忽略大小写，匹配应用名或标题）": "Matching regex (case-insensitive; matches app or title)",
+      "试算结果（未保存）": "Dry-run result (not saved)",
+      "试算效果": "Dry run",
+      "加入规则草稿": "Add to rule draft",
+      "加入草稿后仍需点下方「保存设置」；保存时校验正则，无效规则会被拒绝。": "After adding to the draft, click “Save settings” below; regexes are validated on save and invalid rules are rejected.",
+      "已反馈 ": "Completed ",
+      " 次：试了 ": " check-ins: tried ",
+      " 次，没试 ": ", skipped ",
+      "，待反馈 ": ", due ",
+      "小实验反馈": "Experiment feedback",
+      "● 试了 ": "● Tried ",
+      " · ○ 没试 ": " · ○ Skipped ",
+      " · 待反馈 ": " · Due ",
+      "点阵仅画出最近 ": "Dots show only the latest ",
+      "已反馈按当前窗口统计（试了/没试各计一次）；待反馈来自概览的到期小实验；点阵只画最近条目。": "Feedback is counted in the selected window (tried/skipped once each); due comes from experiments due in Overview; dots show only the latest items.",
+      "每周自评走势（自述 · 主观）": "Weekly self-review trend (self-reported · subjective)",
+      "● 精力  ◆ 满意度": "● Energy  ◆ Satisfaction",
+      "每周精力与满意度自评 1 到 5 分": "Weekly energy and satisfaction self-ratings, 1 to 5",
+      "周起 ": "Week of ",
+      " · 精力 ": " · Energy ",
+      "未评分": "Not rated",
+      " · 满意度 ": " · Satisfaction ",
+      "：精力 ": ": energy ",
+      "，满意度 ": ", satisfaction ",
+      "1–5 主观自评，按周一起始周；空白表示未评分；只用于与客观数据对照，不代表行为事实或心理诊断。": "Subjective self-ratings 1–5, weeks start Monday; blank = not rated; for comparison with objective data only, not behavior facts or a psychological diagnosis.",
+      "一": "Mon",
+      "二": "Tue",
+      "三": "Wed",
+      "四": "Thu",
+      "五": "Fri",
+      "六": "Sat",
+      "日": "Sun",
+      "星期 × 小时活跃热力格，来自 ": "Weekday × hour activity heatmap, from ",
+      " 天小时明细；共 ": " days with hourly detail; ",
+      " 个有活动的格子": " active cells",
+      "星期 × 小时热力格": "Weekday × hour heatmap",
+      "来自 ": "From ",
+      " 天小时明细 · 行一至日、列 00–23": " days with hourly detail · rows Mon–Sun, columns 00–23",
+      ":00 · 累计活跃 ": ":00 · total active ",
+      "颜色越深表示该星期该小时累计活跃越长（按本窗口最大格归一化，单色相 5 档）；仅本地小时明细，来自 ": "Darker = more cumulative active time for that weekday/hour (normalized to the largest cell in this window, 5 single-hue levels); local hourly detail only, from ",
+      " 天。": " days.",
+      "自我校准 · 个人目标与每周自评（本地 · 用户自述）": "Self-calibration · personal goals & weekly self-review (local · user-reported)",
+      "目标与自评是主观自述，只用于和上面的客观数据对照；不会改动采集、统计或提醒。": "Goals and self-reviews are subjective, for comparison with the objective data above only; they never change collection, stats or reminders.",
+      "还没有目标。加一个你想在近期验证或推进的方向。": "No goals yet. Add a direction you want to test or move forward soon.",
+      "删除？": "Delete?",
+      "确认": "Confirm",
+      "取消": "Cancel",
+      "完成": "Done",
+      "删除": "Delete",
+      "加一个目标（最多 10 条，200 字）": "Add a goal (up to 10, 200 chars)",
+      "新目标": "New goal",
+      "添加目标": "Add goal",
+      "本周自评（周一为周起点，按选中日期所在周）": "This week's self-review (weeks start Monday; week of selected date)",
+      " · 区间内已保存 ": " · saved in range: ",
+      "精力 ": "Energy ",
+      "精力自评": "Energy self-rating",
+      "满意度 ": "Satisfaction ",
+      "满意度自评": "Satisfaction self-rating",
+      "一句复盘：这周什么让你更有精力？什么最消耗你？（可选，最多 500 字）": "One-line reflection: what gave you energy this week? What drained you most? (optional, up to 500 chars)",
+      "本周复盘": "Weekly reflection",
+      "保存自评": "Save self-review",
+      "上次更新 ": "Last updated ",
+      "尚未自评（可选）": "Not reviewed yet (optional)",
+      "自评/目标保存失败：": "Failed to save self-review/goal: ",
+      "精力/满意度是 1–5 的主观自评；AI 画像叙述只会把目标和自评当作「用户自述」引用，不会当作行为事实或心理诊断。": "Energy/satisfaction are subjective 1–5 self-ratings; AI portrait narration cites goals and self-reviews only as “user-reported”, never as behavioral facts or a psychological diagnosis.",
+      "自我画像": "Self-portrait",
+      "本机 · 只读每日快照 · 不调用 AI": "Local · read-only daily snapshots · no AI",
+      "近 7 天": "Last 7 days",
+      "近 4 周": "Last 4 weeks",
+      "行为观察，不是效率或人格评分": "Behavioral observations, not productivity or personality scores",
+      "正在汇总画像": "Building portrait",
+      "画像加载失败：": "Failed to load portrait: ",
+      "覆盖 ": "Coverage ",
+      " 天有记录": " days with records",
+      "日均活跃 ": "Daily avg active ",
+      "日均切换 ": "Daily avg switches ",
+      "专注块中位 ": "Median focus block ",
+      "单日最长 ": "Longest single day ",
+      "每小时切换 ": "Switches per hour ",
+      "窗口": "Window",
+      "节律 · 24 小时": " rhythm · 24 hours",
+      "暂无峰值": "No peak",
+      "活跃跨度 ": "Active span ",
+      ":59 · 小时合计 ": ":59 · hourly total ",
+      "画像结构维度": "Portrait structure dimension",
+      "画像结构排行": "Portrait structure ranking",
+      "近 ": "Last ",
+      " 天快照已列条目的合计为分母（非全部活跃）；私有分类不进 AI；未归属项目可在设置「项目规则」补充。": " days: denominator is the sum of listed snapshot entries (not all activity); private categories never go to AI; configure unassigned projects in Settings → Project rules.",
+      "AI 画像叙述（可选 · 默认不调用）": "AI portrait narrative (optional · not called by default)",
+      " · AI 只看到经过隐私过滤的汇总": " · AI sees only privacy-filtered aggregates",
+      "尚未生成。AI 只会看到经过隐私过滤的 AI 可见汇总（无标题、无私有分类样本时间），不会看到原始记录；没有可用模型时生成会报错，不会静默失败。": "Not generated yet. AI only sees privacy-filtered AI-visible aggregates (no titles, no private-category sample time) and never raw records; without a model, generation shows an error instead of failing silently.",
+      "AI 叙述失败：": "AI narrative failed: ",
+      "生成 AI 画像叙述": "Generate AI portrait narrative",
+      "画像只在本机由每日快照汇总（近 4 周需要快照积累；覆盖不足时只呈现有记录的天）；不含标题、不调用 AI、不做人格/效率评分；AI 可见画像会另用经过隐私过滤的汇总。": "Portrait is built locally from daily snapshots (last 4 weeks need snapshot history; partial coverage shows only days with records); no titles, no AI call, no personality/productivity score; AI-visible portrait uses separately privacy-filtered aggregates.",
+      "连续使用提醒": "Continuous-use reminder",
+      "夜间收工提醒": "Night wind-down reminder",
+      "测试提醒": "Test reminder",
+      "日报完成通知": "Report-ready notification",
+      "提醒": "Reminder",
+      "最近一次提醒：": "Latest reminder: ",
+      "（发送失败：": " (send failed: ",
+      "还没有发送过提醒": "No reminders sent yet",
+      "无效 JSON": "Invalid JSON",
+      "JSON 有误": "Malformed JSON",
+      "临时暂停至 ": "Temporarily paused until ",
+      "采集已暂停": "Collection paused",
+      "读取中": "Loading",
+      " · 自动日报 ": " · auto report ",
+      "关": "Off",
+      " · 未分类不进：": " · exclude uncategorized: ",
+      " · 助手：": " · assistant: ",
+      "夜间 ": "Night ",
+      " · 连续使用 ": " · continuous use ",
+      "未静音": "not muted",
+      " · 项目 ": " · projects ",
+      "原始 ": "Raw ",
+      " 个文件 · ": " files · ",
+      " · 快照 ": " · snapshots ",
+      " 天": " days",
+      "采集与隐私设置": "Collection & privacy settings",
+      "采集与通知": "Collection & notifications",
+      "开启采集": "Enable collection",
+      "关闭会停止后台采集器并移除开机自启；已记录的原始数据保留。": "Turning off stops the background collector and removes autostart; recorded raw data is kept.",
+      "开机自启采集器": "Launch collector at login",
+      "Windows 登录后自动在后台采集（当前用户级，不请求管理员权限）。": "Starts collecting in the background after Windows login (current user, no admin required).",
+      "每天自动生成日报": "Auto-generate daily report",
+      "DSH 当时没开，会在下次启动补跑前一天。": "If DSH was closed, the previous day runs on next launch.",
+      "自动分析时间": "Auto-analysis time",
+      "恢复采集": "Resume collection",
+      "暂停采集 30 分钟": "Pause 30 min",
+      "暂停采集 1 小时": "Pause 1 hour",
+      "已暂停至 ": "Paused until ",
+      "临时暂停不停止采集器，只暂停写原始记录与自动提醒": "Temporary pause keeps the collector running; it only stops raw writes and automatic reminders",
+      "AI 与隐私": "AI & privacy",
+      "本地日报也做脱敏": "Redact local reports too",
+      "日报 Markdown 也去掉 URL 参数、邮箱和长 Token。": "Also removes URL parameters, emails and long tokens from report Markdown.",
+      "发给 AI 的标题档位": "Titles sent to AI",
+      "脱敏标题（默认：去 URL 参数、邮箱、长 Token）": "Redacted titles (default: URL params, emails, long tokens removed)",
+      "仅统计：不发送任何窗口标题": "Stats only: send no window titles",
+      "未分类的活动也不进 AI": "Exclude uncategorized activity from AI",
+      "勾选后，未命中任何分类规则的样本在送入 AI 前被剔除；本地面板仍可见。": "When on, samples matching no category rule are excluded before AI; the local panel still shows them.",
+      "允许 DSH 助手读取习惯数据": "Allow the DSH assistant to read habit data",
+      "只读工具 habit_read：day 返回与 AI 日报同源且已按上方隐私设置过滤的上下文，week 仅返回数值摘要；默认关闭，不修改任何数据。": "Read-only tool habit_read: day returns the same privacy-filtered context as the AI report; week returns numeric summaries only. Off by default; never modifies data.",
+      "提醒与休息": "Reminders & breaks",
+      "设定时间后仍在活跃时提醒一次收工；每晚最多一次，窗口默认到次日 04:00。": "Reminds once to wind down if still active after the set time; at most once per night, window defaults to 04:00 next day.",
+      "开始时间": "Start time",
+      "结束时间（次日）": "End time (next day)",
+      "连续活跃达到设定分钟数时提醒起来活动；空闲或锁屏会重置计时，提醒后重新计数。": "Reminds you to move after the set minutes of continuous activity; idle or lock resets the timer and it restarts after a reminder.",
+      "提醒间隔（分钟，20–180）": "Reminder interval (minutes, 20–180)",
+      "默认 50 分钟；空闲判定沿用采集器的空闲阈值（默认 5 分钟）。": "Default 50 minutes; idle detection uses the collector's idle threshold (default 5 minutes).",
+      "报告生成后提醒": "Notify when report is ready",
+      "每天自动生成的日报完成后发一条 Windows 通知；手动分析不通知。": "Sends a Windows notification after the auto-generated daily report; manual analysis does not notify.",
+      "提醒静音时段": "Reminder quiet hours",
+      "时段内不弹夜间/连续使用提醒；测试提醒与日报通知不受影响。": "Night/continuous reminders are suppressed during these hours; test reminders and report notifications are unaffected.",
+      "静音开始": "Quiet start",
+      "静音结束": "Quiet end",
+      "提醒静音应用（每行一个进程名，忽略大小写与 .exe；会议/演示时命中不弹提醒）": "Muted apps for reminders (one process per line, case-insensitive, ignores .exe; suppresses reminders during meetings/presentations)",
+      "采集器未运行或已暂停，无法发送测试提醒": "Collector is not running or is paused; cannot send a test reminder",
+      "发送测试提醒": "Send test reminder",
+      "取消静音": "Unmute",
+      "静音 1 小时": "Mute 1 hour",
+      "静音到明早 7 点": "Mute until 7:00",
+      "已静音至 ": "Muted until ",
+      "提醒走 Windows 系统通知（托盘气泡），可能被专注助手 / 勿扰模式拦截；默认全部关闭。": "Reminders use Windows notifications (tray balloons) and may be blocked by Focus Assist / Do Not Disturb; all off by default.",
+      "规则": "Rules",
+      "分类规则（JSON 数组；name 用 > 分层，regex 忽略大小写匹配应用名或标题，priority 可省略，private: true 不进 AI）": "Category rules (JSON array; name uses > hierarchy, regex case-insensitively matches app or title, priority optional, private: true stays out of AI)",
+      "恢复内置默认分类": "Restore built-in default categories",
+      "保存时校验正则；无效规则会被拒绝": "Regexes are validated on save; invalid rules are rejected",
+      "项目规则（JSON 数组）：{ name, regex, priority? }；匹配应用名或标题后归入该项目，未命中为「未归属项目」": "Project rules (JSON array): { name, regex, priority? }; matches app or title and assigns the project; unmatched → “Unassigned project”",
+      "[{\"name\":\"项目 Alpha\",\"regex\":\"Alpha|alpha-project\"}]": "[{\"name\":\"Project Alpha\",\"regex\":\"Alpha|alpha-project\"}]",
+      "正则忽略大小写，分别匹配应用名与归一化后的窗口标题；多条命中按 priority（未写=0，后写优先）选择。归属在排除/隐私/别名之后计算，影响面板项目结构、每日快照/近 7 天趋势、行为画像、活动搜索与 AI 可见汇总（含「未归属项目」）；不改写 raw。无匹配时所有时间记在「未归属项目」。": "Regex is case-insensitive and tested against app name and normalized window title; multiple matches use priority (default 0, later rule wins). Assignment runs after exclusions/privacy/aliases and affects the panel's project structure, daily snapshots/7-day trend, behavior portrait, activity search and AI-visible aggregates (including “Unassigned project”); raw is never rewritten. With no match, all time is assigned to “Unassigned project”.",
+      "应用别名（每行一条：原进程名 => 显示名；忽略大小写与 .exe；用于合并多个入口）": "App aliases (one per line: process name => display name; case-insensitive, ignores .exe; merges multiple entry points)",
+      "在排除/隐私规则之后应用：合并应用排行、片段、分类匹配、周报与 AI 可见应用统计；不改写 raw。示例：Claude CLI => Claude Code": "Applied after exclusion/privacy rules: merges app rankings, segments, category matching, weekly summaries and AI-visible app stats; raw is not rewritten. Example: Claude CLI => Claude Code",
+      "排除的应用（每行一个进程名，忽略大小写与 .exe；命中不写入）": "Excluded apps (one process per line, case-insensitive, ignores .exe; matches are never written)",
+      "排除的窗口标题关键词（每行一个，子串匹配；命中不写入）": "Excluded window-title keywords (one per line, substring match; matches are never written)",
+      "隐私规则（JSON 数组）：{ pattern, field: \"app\" | \"title\", action: \"drop\" | \"redact\", replacement? }": "Privacy rules (JSON array): { pattern, field: \"app\" | \"title\", action: \"drop\" | \"redact\", replacement? }",
+      "drop = 整条不记录；redact = 把命中的字段替换为 replacement（默认「已隐藏」）并保留应用/时长。示例：[{\"pattern\":\"银行|网银\",\"field\":\"title\",\"action\":\"redact\",\"replacement\":\"[已隐藏]\"}]。新规则对采集即时生效，也会在读聚合时重新过滤旧原始数据；磁盘上的旧 JSONL 文件要等保留期轮转或手动清理才会消失。": "drop = do not record the whole sample; redact = replace the matched field with replacement (default “Hidden”) and keep app/duration. Example: [{\"pattern\":\"bank|online banking\",\"field\":\"title\",\"action\":\"redact\",\"replacement\":\"[hidden]\"}]. New rules apply immediately to collection and re-filter old raw data during aggregation; old JSONL files on disk remain until retention rotation or manual cleanup.",
+      "数据管理": "Data management",
+      "原始记录 ": "Raw records ",
+      "；日报 ": "; reports ",
+      " 个 · ": " files · ",
+      "；每日快照 ": "; daily snapshots ",
+      "导出设置 JSON": "Export settings JSON",
+      "导出全部日报 JSON": "Export all reports JSON",
+      "导出研究数据 JSON（匿名）": "Export research data JSON (anonymous)",
+      "每日 AI 可见汇总 + 处理后采样：应用/项目伪名、时间偏移秒、无标题；私有分类/未分类按 AI 口径排除；不含日报、实验、目标、自评等自由文本。": "Daily AI-visible aggregates + processed samples: pseudonymous app/project names, offset seconds, no titles; private categories/uncategorized excluded under AI rules; no free text such as reports, experiments, goals or self-reviews.",
+      "再点一次确认删除今日原始记录": "Click again to delete today's raw records",
+      "删除今日原始记录": "Delete today's raw records",
+      "再点一次确认删除全部原始记录": "Click again to delete all raw records",
+      "删除全部原始记录": "Delete all raw records",
+      "删除只针对 raw/YYYY-MM-DD.jsonl 原始采样；日报、每日快照、设置与提醒状态都不会被删除。删除不可撤销，需要点两次确认。": "Deletes only raw/YYYY-MM-DD.jsonl samples; reports, daily snapshots, settings and reminder state are kept. Deletion is irreversible and requires a second confirmation.",
+      "初始化：": "Init: ",
+      "调度：": "Scheduler: ",
+      "采集器：": "Collector: ",
+      "面板接口状态：": "Panel API status: ",
+      "保存设置": "Save settings",
+      "撤销修改": "Revert changes",
+      "有未保存的修改": "Unsaved changes",
+      "所有原始记录只保存在这台电脑。不截屏、不记录按键、不读取剪贴板；生成日报时按上方「发给 AI 的标题档位」把聚合统计（以及脱敏标题或仅统计）交给 DSH 的模型服务；私有分类与勾选排除的未分类活动在送入 AI 前整体剔除。": "All raw records stay on this computer. No screenshots, keystrokes or clipboard. When generating a report, aggregate stats (plus redacted titles or stats only, per “Titles sent to AI” above) go to DSH's model service; private categories and excluded uncategorized activity are removed before sending.",
+      "数据目录：": "Data directory: ",
+      "日报已生成": "Report generated",
+      "隐私规则": "Privacy rules",
+      "项目规则": "Project rules",
+      "设置已保存，采集已暂停": "Settings saved; collection paused",
+      "测试提醒已排队，最多约 5 秒后出现；若没看到，请检查 Windows 通知 / 专注助手设置": "Test reminder queued; it usually appears within 5 seconds. If not, check Windows notifications / Focus Assist.",
+      "已设为小实验，次日会提醒你反馈": "Added as an experiment; you'll be reminded to check in tomorrow",
+      "已改到明天": "Moved to tomorrow",
+      "已恢复采集": "Collection resumed",
+      "当前环境不支持下载": "Download is not supported in this environment",
+      "已开始下载全部日报 JSON（共 ": "Started downloading all reports JSON (",
+      "已开始下载设置 JSON": "Started downloading settings JSON",
+      "导出失败：": "Export failed: ",
+      "已删除 ": "Deleted ",
+      "没有可删除的原始记录": "No raw records to delete",
+      "提醒已静音至 ": "Reminders muted until ",
+      "已取消提醒静音": "Reminder mute cleared",
+      "复制失败：": "Copy failed: ",
+      "暂无数据": "No data",
+      "重试": "Retry",
+      "概览": "Overview",
+      "AI 日报": "AI report",
+      "画像": "Portrait",
+      "设置": "Settings",
+      "采集临时暂停至 ": "Collection temporarily paused until ",
+      "（不写原始记录、自动提醒暂停；到时自动恢复）": " (no raw writes or automatic reminders; resumes automatically)",
+      "刷新失败：": "Refresh failed: ",
+      "电脑习惯视图切换": "Computer habits view switcher",
+      "今日节律图：每小时活跃、空闲与切换": "Today's rhythm chart: hourly active, idle and switches",
+      "柱高 = 记录到的活跃 + 空闲时长（空白 = 无记录，不估算）；夜间列有浅底色；悬停/聚焦/点按柱子查看每小时明细。": "Bar height = recorded active + idle time (blank = no records, not estimated); night columns have a subtle background; hover/focus/click a bar for hourly details.",
+      "搜索活动": "Search activity",
+      "仅本机 · 不调用 AI": "Local only · no AI",
+      "搜索应用或标题关键词（例如 代码）": "Search app or title keywords (e.g. code)",
+      "搜索": "Search",
+      "搜索失败：": "Search failed: ",
+      "没有匹配的活动（已被排除或被隐私规则 drop 的内容不会被搜到）。": "No matching activity (excluded or privacy-dropped content cannot be found).",
+      "匹配 ": "Matched ",
+      " 段 · 共约 ": " segments · about ",
+      " · 显示前 ": " · showing first ",
+      "搜索当前日期（": "Search the selected date (",
+      "）的应用名或窗口标题；只在本地匹配，不调用 AI，结果不会写盘。": ") by app name or window title; matched locally only, no AI call, results are not written to disk.",
+      "提示：生成日报需要先在 DSH 里选择可用的模型。": "Tip: select an available model in DSH before generating a report.",
+      "采集器同步失败：": "Collector sync failed: ",
+      "电脑习惯面板出错：": "Computer habits panel error: ",
+      " 小时": " h",
+      "开机自启已开启": "Autostart on",
+      "这个区间还没有小时明细": "No hourly detail for this range yet",
+      "近 7 天/近 4 周的小时节律需要每日快照中的小时明细。": "The 7-day/4-week rhythm needs hourly detail in daily snapshots.",
+      "窗口节律 · 24 小时": "Window rhythm · 24 hours",
+      " 段）": " segments)",
+      "（虚线）": " (dashed)",
+      "持平": "flat",
+      " · 点击或回车切换到这一天": " · click or press Enter to switch to this day",
+      "收起摘要": "Collapse summary",
+      "收起建议（只看前 2 条）": "Show fewer suggestions (first 2)",
+      "设为明天的小实验": "Add as tomorrow's experiment",
+      " 分钟）": " min)",
+      "已复制": "Copied",
+      "不发送": "Not sent",
+      "不进 AI": "Excluded from AI",
+      "无数据": "No data",
+      "分析中…": "Analyzing…",
+      "重新分析": "Re-analyze",
+      "今天还没有日报。": "No report for today yet.",
+      "试算中…": "Running dry run…",
+      "恢复": "Reopen",
+      "添加中…": "Adding…",
+      "保存中…": "Saving…",
+      "（覆盖不足，以下只代表有记录的天）": " (partial coverage: only days with records below)",
+      "生成中…": "Generating…",
+      "重新生成 AI 画像叙述": "Regenerate AI portrait narrative",
+      "开": "On",
+      "静音中": "muted",
+      "发送中…": "Sending…",
+      "导出中…": "Exporting…",
+      "清理中…": "Clearing…",
+      "设置已保存，采集已开启": "Settings saved; collection enabled",
+      "这个小实验已经采纳过了": "This experiment was already adopted",
+      "已记录：试了": "Recorded: tried",
+      "已记录：没试": "Recorded: skipped",
+      "，到时自动恢复": ", resumes automatically",
+      " 份）": " reports)",
+      "已开始下载匿名研究数据 JSON（含处理后采样）": "Started downloading anonymous research JSON (with processed samples)",
+      " 个原始记录文件（日报 / 快照 / 设置保留）": " raw record files deleted (reports / snapshots / settings kept)",
+      "，可随时取消": ", can be cancelled anytime",
+      "搜索中…": "Searching…",
+      "未归属项目": "Unassigned project",
+      "已隐藏": "Hidden",
+      "工作 > 文档": "Work > Documentation",
+      "沟通": "Communication",
+      "浏览": "Browsing",
+      "娱乐": "Entertainment",
+      "私有 > 网银": "Private > Banking"
+    };
+    function normalizeLang(raw) {
+      const s = String(raw || '').toLowerCase()
+      if (s.startsWith('zh')) return 'zh'
+      if (s.startsWith('en')) return 'en'
+      return 'en'
+    }
+    function readLocaleRaw() {
+      const svc = I18N.service
+      try {
+        const snap = svc && typeof svc.getSnapshot === 'function' ? svc.getSnapshot() : (svc && svc.snapshot)
+        return snap && snap.active ? snap.active : ''
+      } catch (e) { return '' }
+    }
+    function refreshLang(emit) {
+      const raw = readLocaleRaw()
+      const next = raw ? normalizeLang(raw) : 'zh'
+      if (next === I18N.lang) return
+      I18N.lang = next
+      if (emit) { for (const cb of [...I18N.listeners]) { try { cb() } catch (e) { /* ignore */ } } }
+    }
+    function setLocaleService(service) {
+      I18N.service = service || null
+      refreshLang(true)
+    }
+    function tr(text, params) {
+      let out = text
+      if (I18N.lang === 'en') {
+        if (Object.prototype.hasOwnProperty.call(EN, text)) out = EN[text]
+        else if (typeof text === 'string' && text) {
+          I18N.missing.add(text)
+          try { if (typeof window !== 'undefined') window.__dshHabitI18nMissing = [...I18N.missing] } catch (e) { /* ignore */ }
+        }
+      }
+      if (params !== undefined && params !== null && typeof out === 'string') {
+        if (Array.isArray(params)) out = out.replace(/\{(\d+)\}/g, (m, i) => (params[Number(i)] !== undefined ? String(params[Number(i)]) : m))
+        else if (typeof params === 'object') out = out.replace(/\{(\w+)\}/g, (m, key) => (params[key] !== undefined ? String(params[key]) : m))
+      }
+      return out
+    }
+    // Translate known backend label values without recording data names as missing keys.
+    function trData(text) {
+      if (I18N.lang === 'en' && Object.prototype.hasOwnProperty.call(EN, text)) return EN[text]
+      return text
+    }
+
+    function useLang() {
+      const [, setTick] = useState(0)
+      useEffect(() => {
+        const cb = () => setTick((n) => n + 1)
+        I18N.listeners.add(cb)
+        refreshLang(false)
+        return () => { I18N.listeners.delete(cb) }
+      }, [])
+      return I18N.lang
+    }
+    if (typeof window !== 'undefined') {
+      try { window.__dshHabitI18n = { lang: () => I18N.lang, missing: () => [...I18N.missing], setLangForTest: (lang) => { I18N.lang = lang === 'en' ? 'en' : 'zh'; for (const cb of [...I18N.listeners]) { try { cb() } catch (e) { /* ignore */ } } } } } catch (e) { /* ignore */ }
+    }
+
+
     const API = '/dsh-habit/api'
     const ROOT_CLASS = 'dsh-habit-root'
 
@@ -399,12 +983,12 @@ window.__ModuleLoader__.load({
       '.dsh-h-base-today{font-weight:500;color:var(--dsh-h-secondary);white-space:nowrap}',
       '.dsh-h-base-bars{display:flex;flex-direction:column;gap:3px}',
       '.dsh-h-base-bar-row{display:flex;align-items:center;gap:6px;min-width:0;font-size:11px;color:var(--dsh-h-secondary);height:18px}',
-      '.dsh-h-base-bar-label{width:40px;flex:none;white-space:nowrap}',
+      '.dsh-h-base-bar-label{width:62px;flex:none;white-space:nowrap}',
       '.dsh-h-base-track{flex:1;min-width:0;height:6px;border-radius:999px;background:var(--dsh-h-sunken);overflow:hidden}',
       '.dsh-h-base-fill{display:block;height:100%;border-radius:999px;background:var(--dsh-h-brand)}',
       '.dsh-h-base-fill.is-yesterday{background:var(--dsh-h-viz-other)}',
       '.dsh-h-base-fill.is-avg{background:var(--dsh-h-brand);background:color-mix(in srgb,var(--dsh-h-brand) 35%,transparent);border:1px solid var(--dsh-h-brand)}',
-      '.dsh-h-base-val{flex:none;min-width:58px;text-align:right;white-space:nowrap;color:var(--dsh-h-secondary)}',
+      '.dsh-h-base-val{flex:none;min-width:66px;text-align:right;white-space:nowrap;color:var(--dsh-h-secondary)}',
       '.dsh-h-base-daily{display:flex;flex-direction:column;gap:4px;margin-top:2px}',
       '.dsh-h-base-daily-cols{display:flex;align-items:flex-end;gap:6px;height:46px;padding:2px 2px 0;border-bottom:1px solid var(--dsh-h-border)}',
       '.dsh-h-base-daily-col{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px}',
@@ -427,7 +1011,7 @@ window.__ModuleLoader__.load({
       '.dsh-h-self-nums{font-size:9.5px;line-height:1.25;color:var(--dsh-h-secondary);white-space:nowrap}',
       '.dsh-h-heat{display:flex;flex-direction:column;gap:2px}',
       '.dsh-h-heat-row{display:flex;align-items:center;gap:4px;min-width:0}',
-      '.dsh-h-heat-day{width:14px;flex:none;font-size:10px;line-height:1.4;color:var(--dsh-h-secondary);text-align:center}',
+      '.dsh-h-heat-day{width:24px;flex:none;font-size:10px;line-height:1.4;color:var(--dsh-h-secondary);text-align:center}',
       '.dsh-h-heat-cells{flex:1;min-width:0;display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px}',
       '.dsh-h-heat-cell{display:block;width:100%;aspect-ratio:1/1;max-height:13px;border-radius:2px;background:var(--dsh-h-sunken)}',
       '.dsh-h-heat-cell.lvl-1{background:color-mix(in srgb,var(--dsh-h-brand) 20%,var(--dsh-h-sunken))}',
@@ -479,7 +1063,7 @@ window.__ModuleLoader__.load({
       try {
         response = await fetch(API + path, Object.assign({ cache: 'no-store' }, options || {}))
       } catch (e) {
-        throw new Error('无法连接插件后端：' + ((e && e.message) || e))
+        throw new Error(tr('无法连接插件后端：') + ((e && e.message) || e))
       }
       let body = null
       try { body = await response.json() } catch (e) { body = null }
@@ -497,12 +1081,12 @@ window.__ModuleLoader__.load({
 
     function fmtDur(ms) {
       const totalSec = Math.max(0, Math.round((Number(ms) || 0) / 1000))
-      if (totalSec < 60) return totalSec + ' 秒'
+      if (totalSec < 60) return totalSec + tr(' 秒')
       const totalMin = Math.round(totalSec / 60)
       const hh = Math.floor(totalMin / 60)
       const mm = totalMin % 60
-      if (hh === 0) return mm + ' 分钟'
-      return mm === 0 ? hh + ' 小时' : hh + ' 小时 ' + mm + ' 分'
+      if (hh === 0) return mm + tr(' 分钟')
+      return mm === 0 ? hh + tr(' 小时') : hh + tr(' 小时 ') + mm + tr(' 分')
     }
     function fmtClock(ms) {
       if (!ms) return ''
@@ -526,9 +1110,9 @@ window.__ModuleLoader__.load({
     function fmtShort(ms) {
       const m = Math.max(0, Math.round(vizNum(ms) / 60000))
       if (m === 0) return '0'
-      if (m < 60) return m + '分'
+      if (m < 60) return m + tr('分')
       const h = m / 60
-      return (h >= 10 || Number.isInteger(h) ? String(Math.round(h)) : h.toFixed(1)) + '时'
+      return (h >= 10 || Number.isInteger(h) ? String(Math.round(h)) : h.toFixed(1)) + tr('时')
     }
     function niceTimeMax(ms) {
       const steps = [5, 10, 15, 30, 60, 90, 120, 180, 240, 360, 480, 720, 1440].map((m) => m * 60000)
@@ -550,7 +1134,8 @@ window.__ModuleLoader__.load({
     function weekdayChar(dateKey) {
       const p = String(dateKey || '').split('-').map(Number)
       if (p.length !== 3 || p.some((n) => !Number.isFinite(n))) return ''
-      return '日一二三四五六'[new Date(p[0], p[1] - 1, p[2]).getDay()] || ''
+      const wd = new Date(p[0], p[1] - 1, p[2]).getDay()
+      return I18N.lang === 'en' ? (['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][wd] || '') : ('日一二三四五六'[wd] || '')
     }
     function addDayKey(key, delta) {
       const p = String(key).split('-').map(Number)
@@ -566,19 +1151,19 @@ window.__ModuleLoader__.load({
     function parseJsonArrayText(text, label) {
       let value
       try { value = JSON.parse(String(text || '[]')) } catch (e) {
-        throw new Error(label + ' JSON 解析失败：' + ((e && e.message) || e))
+        throw new Error(label + tr(' JSON 解析失败：') + ((e && e.message) || e))
       }
-      if (!Array.isArray(value)) throw new Error(label + ' 必须是 JSON 数组')
+      if (!Array.isArray(value)) throw new Error(label + tr(' 必须是 JSON 数组'))
       return value
     }
     function parseAppAliasesText(text) {
       const out = []
       for (const line of splitLines(text)) {
         const idx = line.indexOf('=>')
-        if (idx < 0) throw new Error('应用别名格式应为「原进程名 => 显示名」：' + line)
+        if (idx < 0) throw new Error(tr('应用别名格式应为「原进程名 => 显示名」：') + line)
         const from = line.slice(0, idx).trim()
         const to = line.slice(idx + 2).trim()
-        if (!from || !to) throw new Error('应用别名两侧都不能为空：' + line)
+        if (!from || !to) throw new Error(tr('应用别名两侧都不能为空：') + line)
         out.push({ from, to })
       }
       return out
@@ -617,32 +1202,32 @@ window.__ModuleLoader__.load({
     function collectorStatus(ov) {
       const c = ov.collector || {}
       const s = ov.settings || {}
-      if (s.enabled === false) return { text: '已暂停', tone: 'muted' }
-      if (Number(s.pauseUntil) > (Number(ov.now) || Date.now())) return { text: '临时暂停', tone: 'muted' }
-      if (!c.supported) return { text: '仅支持 Windows', tone: 'warn' }
-      if (c.alive) return { text: '采集中', tone: 'ok' }
-      if (c.sync && c.sync.ok === false) return { text: '采集器未启动', tone: 'error' }
-      if (c.sync && c.sync.starting) return { text: '启动中…', tone: 'muted' }
-      return { text: '等待心跳', tone: 'muted' }
+      if (s.enabled === false) return { text: tr('已暂停'), tone: 'muted' }
+      if (Number(s.pauseUntil) > (Number(ov.now) || Date.now())) return { text: tr('临时暂停'), tone: 'muted' }
+      if (!c.supported) return { text: tr('仅支持 Windows'), tone: 'warn' }
+      if (c.alive) return { text: tr('采集中'), tone: 'ok' }
+      if (c.sync && c.sync.ok === false) return { text: tr('采集器未启动'), tone: 'error' }
+      if (c.sync && c.sync.starting) return { text: tr('启动中…'), tone: 'muted' }
+      return { text: tr('等待心跳'), tone: 'muted' }
     }
     function collectorDetail(ov) {
       const c = ov.collector || {}
-      if (!c.supported) return '采集器目前只支持 Windows 桌面端。'
-      if (ov.settings.enabled === false) return '采集已暂停：采集器已停止，开机自启已移除。'
+      if (!c.supported) return tr('采集器目前只支持 Windows 桌面端。')
+      if (ov.settings.enabled === false) return tr('采集已暂停：采集器已停止，开机自启已移除。')
       const pauseUntil = Number(ov.settings.pauseUntil) || 0
       if (pauseUntil > (Number(ov.now) || Date.now())) {
-        return '采集已临时暂停至 ' + fmtDateTime(pauseUntil) + '；到时自动恢复（不停止采集器）。'
+        return tr('采集已临时暂停至 ') + fmtDateTime(pauseUntil) + tr('；到时自动恢复（不停止采集器）。')
       }
       const bits = []
       if (c.alive) {
-        bits.push('采集器运行中')
-        if (Number.isFinite(c.heartbeatAgeMs)) bits.push('心跳 ' + Math.max(0, Math.round(c.heartbeatAgeMs / 1000)) + ' 秒前')
+        bits.push(tr('采集器运行中'))
+        if (Number.isFinite(c.heartbeatAgeMs)) bits.push(tr('心跳 ') + Math.max(0, Math.round(c.heartbeatAgeMs / 1000)) + tr(' 秒前'))
       } else if (c.sync && c.sync.ok === false) {
-        bits.push('采集器未运行')
+        bits.push(tr('采集器未运行'))
       } else {
-        bits.push('采集器启动中')
+        bits.push(tr('采集器启动中'))
       }
-      bits.push(c.autostart ? '开机自启已开启' : '开机自启已关闭')
+      bits.push(c.autostart ? tr('开机自启已开启') : tr('开机自启已关闭'))
       return bits.join(' · ')
     }
 
@@ -711,7 +1296,7 @@ window.__ModuleLoader__.load({
       return h('header', { className: 'dsh-h-header' },
         h('div', { className: 'dsh-h-brand' },
           h('span', { className: 'dsh-h-mark' }, h(HabitIcon, { size: 17 })),
-          h('h2', { className: 'dsh-h-title' }, '电脑习惯'),
+          h('h2', { className: 'dsh-h-title' }, tr('电脑习惯')),
         ),
         h('div', { className: 'dsh-h-head-actions' },
           h('span', { className: 'dsh-h-pill', 'data-tone': status.tone },
@@ -721,8 +1306,8 @@ window.__ModuleLoader__.load({
           h('button', {
             type: 'button',
             className: 'dsh-h-icon-btn',
-            title: '刷新',
-            'aria-label': '刷新数据',
+            title: tr('刷新'),
+            'aria-label': tr('刷新数据'),
             onClick: props.onRefresh,
           }, h(RefreshIcon)),
         ),
@@ -733,22 +1318,22 @@ window.__ModuleLoader__.load({
       const data = props.data
       const canGoNext = data.date < data.today
       return h('div', { className: 'dsh-h-date-row' },
-        h('div', { className: 'dsh-h-datebar', role: 'group', 'aria-label': '日期切换' },
+        h('div', { className: 'dsh-h-datebar', role: 'group', 'aria-label': tr('日期切换') },
           h('button', {
-            type: 'button', title: '前一天', 'aria-label': '前一天', onClick: props.onPrev,
+            type: 'button', title: tr('前一天'), 'aria-label': tr('前一天'), onClick: props.onPrev,
           }, h(ChevronIcon, { dir: 'left' })),
           h('select', {
             className: 'dsh-h-date-select',
             value: data.date,
-            'aria-label': '选择日期',
+            'aria-label': tr('选择日期'),
             onChange: (e) => props.onPick(e.target.value),
-          }, props.dates.map((d) => h('option', { key: d, value: d }, d === data.today ? '今天 · ' + d.slice(5) : d))),
+          }, props.dates.map((d) => h('option', { key: d, value: d }, d === data.today ? tr('今天 · ') + d.slice(5) : d))),
           h('button', {
-            type: 'button', title: '后一天', 'aria-label': '后一天', disabled: !canGoNext, onClick: props.onNext,
+            type: 'button', title: tr('后一天'), 'aria-label': tr('后一天'), disabled: !canGoNext, onClick: props.onNext,
           }, h(ChevronIcon, { dir: 'right' })),
         ),
         data.date !== data.today
-          ? h('button', { type: 'button', className: 'dsh-h-btn', 'data-variant': 'quiet', onClick: props.onToday }, '回到今天')
+          ? h('button', { type: 'button', className: 'dsh-h-btn', 'data-variant': 'quiet', onClick: props.onToday }, tr('回到今天'))
           : null,
       )
     }
@@ -759,10 +1344,10 @@ window.__ModuleLoader__.load({
       const agg = props.agg || {}
       const focus = agg.focusBlocks && agg.focusBlocks[0]
       const tiles = [
-        { label: '活跃时长', value: fmtDur(agg.activeMs), sub: null },
-        { label: '应用切换', value: (agg.switches || 0) + ' 次', sub: agg.averageBlockMs ? '平均连续 ' + fmtDur(agg.averageBlockMs) : null },
-        { label: '空闲 / 离开', value: fmtDur(agg.idleMs), sub: null },
-        { label: '最长专注', value: focus ? fmtDur(focus.activeMs) : '—', sub: focus ? focus.app + ' ' + focus.period : null },
+        { label: tr('活跃时长'), value: fmtDur(agg.activeMs), sub: null },
+        { label: tr('应用切换'), value: (agg.switches || 0) + tr(' 次'), sub: agg.averageBlockMs ? tr('平均连续 ') + fmtDur(agg.averageBlockMs) : null },
+        { label: tr('空闲 / 离开'), value: fmtDur(agg.idleMs), sub: null },
+        { label: tr('最长专注'), value: focus ? fmtDur(focus.activeMs) : '—', sub: focus ? focus.app + ' ' + focus.period : null },
       ]
       return h('div', { className: 'dsh-h-stats' },
         tiles.map((t, i) => h('div', { className: 'dsh-h-stat', key: 'stat-' + i },
@@ -799,8 +1384,8 @@ window.__ModuleLoader__.load({
       const [pinned, setPinned] = React.useState(false)
       if (!hasAny) {
         return h('div', { className: 'dsh-h-empty' },
-          h('div', { className: 'dsh-h-empty-title' }, mode === 'window' ? '这个区间还没有小时明细' : '这一天还没有节律记录'),
-          h('div', { className: 'dsh-h-faint' }, mode === 'window' ? '近 7 天/近 4 周的小时节律需要每日快照中的小时明细。' : '开启采集后，每个小时的使用时长会出现在这里。'),
+          h('div', { className: 'dsh-h-empty-title' }, mode === 'window' ? tr('这个区间还没有小时明细') : tr('这一天还没有节律记录')),
+          h('div', { className: 'dsh-h-faint' }, mode === 'window' ? tr('近 7 天/近 4 周的小时节律需要每日快照中的小时明细。') : tr('开启采集后，每个小时的使用时长会出现在这里。')),
         )
       }
       function describe(i) {
@@ -808,18 +1393,18 @@ window.__ModuleLoader__.load({
         const h = raw[i]
         if (mode === 'window') {
           const days = vizNum(props.hourlyDays) || 1
-          return hourRange(i) + ' · 累计活跃 ' + fmtDur(h.activeMs) + ' · 日均 ' + fmtDur(h.activeMs / Math.max(1, days)) + ' · 来自 ' + (vizNum(props.hourlyDays) || 0) + ' 天小时明细'
+          return hourRange(i) + tr(' · 累计活跃 ') + fmtDur(h.activeMs) + tr(' · 日均 ') + fmtDur(h.activeMs / Math.max(1, days)) + tr(' · 来自 ') + (vizNum(props.hourlyDays) || 0) + tr(' 天小时明细')
         }
-        return hourRange(i) + ' · 活跃 ' + fmtDur(h.activeMs) + ' · 空闲 ' + fmtDur(h.idleMs) + ' · 切换 ' + Math.round(h.switches) + ' 次'
+        return hourRange(i) + tr(' · 活跃 ') + fmtDur(h.activeMs) + tr(' · 空闲 ') + fmtDur(h.idleMs) + tr(' · 切换 ') + Math.round(h.switches) + tr(' 次')
       }
-      const peakText = peak >= 0 ? '峰值 ' + hourRange(peak) + ' · ' + fmtDur(raw[peak].activeMs) : '无活跃记录'
+      const peakText = peak >= 0 ? tr('峰值 ') + hourRange(peak) + ' · ' + fmtDur(raw[peak].activeMs) : tr('无活跃记录')
       const summary = mode === 'window'
-        ? '累计活跃 ' + fmtDur(totalActive) + (vizNum(props.hourlyDays) ? ' · 小时明细来自 ' + vizNum(props.hourlyDays) + '/' + (vizNum(props.daysWithData) || vizNum(props.hourlyDays)) + ' 天' : '') + ' · ' + peakText
-        : '活跃 ' + fmtDur(totalActive) + ' · 空闲 ' + fmtDur(totalIdle) + (totalRecorded > 0 ? ' · 活跃占记录 ' + Math.round(totalActive / totalRecorded * 100) + '%' : '') + ' · ' + peakText
+        ? tr('累计活跃 ') + fmtDur(totalActive) + (vizNum(props.hourlyDays) ? tr(' · 小时明细来自 ') + vizNum(props.hourlyDays) + '/' + (vizNum(props.daysWithData) || vizNum(props.hourlyDays)) + tr(' 天') : '') + ' · ' + peakText
+        : tr('活跃 ') + fmtDur(totalActive) + tr(' · 空闲 ') + fmtDur(totalIdle) + (totalRecorded > 0 ? tr(' · 活跃占记录 ') + Math.round(totalActive / totalRecorded * 100) + '%' : '') + ' · ' + peakText
       const readout = active !== null && raw[active] ? describe(active) : summary
       return h('div', { className: 'dsh-h-viz', 'data-mode': mode },
         h('div', { className: 'dsh-h-viz-head' },
-          h('div', { className: 'dsh-h-viz-title' }, props.title || (mode === 'window' ? '窗口节律 · 24 小时' : '今日节律 · 24 小时')),
+          h('div', { className: 'dsh-h-viz-title' }, props.title || (mode === 'window' ? tr('窗口节律 · 24 小时') : tr('今日节律 · 24 小时'))),
           h('div', { className: 'dsh-h-viz-meta' }, props.meta || peakText),
         ),
         h('div', { className: 'dsh-h-viz-body' },
@@ -828,7 +1413,7 @@ window.__ModuleLoader__.load({
           ),
           h('div', { className: 'dsh-h-viz-plot' },
             h('div', { className: 'dsh-h-viz-grid', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
-            h('div', { className: 'dsh-h-rhythm-cols' + (mode === 'window' ? ' is-window' : ''), role: 'group', 'aria-label': props.ariaLabel || '24 小时节律图' }, raw.map((hd, hour) => {
+            h('div', { className: 'dsh-h-rhythm-cols' + (mode === 'window' ? ' is-window' : ''), role: 'group', 'aria-label': props.ariaLabel || tr('24 小时节律图') }, raw.map((hd, hour) => {
               const isNight = hour >= 22 || hour < 6
               const isNow = mode === 'day' && props.nowHour === hour
               const activeH = yMax > 0 ? Math.min(100, (hd.activeMs / yMax) * 100) : 0
@@ -858,53 +1443,14 @@ window.__ModuleLoader__.load({
         ),
         h('div', { className: 'dsh-h-viz-readout', 'aria-live': 'polite' }, readout),
         h('div', { className: 'dsh-h-viz-legend', 'aria-hidden': 'true' },
-          mode === 'day' ? h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-active' }), '活跃') : h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-active' }), '累计活跃'),
-          mode === 'day' ? h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-idle' }), '空闲') : null,
-          mode === 'day' && maxSw > 0 ? h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-dot' }), '切换') : null,
-          h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-night' }), '夜间 22–06'),
+          mode === 'day' ? h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-active' }), tr('活跃')) : h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-active' }), tr('累计活跃')),
+          mode === 'day' ? h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-idle' }), tr('空闲')) : null,
+          mode === 'day' && maxSw > 0 ? h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-dot' }), tr('切换')) : null,
+          h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-night' }), tr('夜间 22–06')),
         ),
-        mode === 'window' ? h('div', { className: 'dsh-h-viz-foot' }, '夜间（22:00–06:00）活跃 ' + fmtDur(nightMs) + '，占小时明细活跃的 ' + (totalActive > 0 ? Math.round(nightMs / totalActive * 100) : 0) + '%' + (vizNum(props.lateNightDays) ? ' · 深夜活跃日（≥30 分钟）' + vizNum(props.lateNightDays) + ' 天' : '')) : null,
+        mode === 'window' ? h('div', { className: 'dsh-h-viz-foot' }, tr('夜间（22:00–06:00）活跃 ') + fmtDur(nightMs) + tr('，占小时明细活跃的 ') + (totalActive > 0 ? Math.round(nightMs / totalActive * 100) : 0) + '%' + (vizNum(props.lateNightDays) ? tr(' · 深夜活跃日（≥30 分钟）') + vizNum(props.lateNightDays) + tr(' 天') : '')) : null,
         props.footnote ? h('div', { className: 'dsh-h-viz-foot' }, props.footnote) : null,
       )
-    }
-
-    function AppRows(props) {
-      const apps = (props.apps || []).slice(0, 8)
-      if (apps.length === 0) return h('div', { className: 'dsh-h-faint' }, '还没有应用记录。')
-      return h('div', { className: 'dsh-h-bars' }, apps.map((a) => {
-        const pct = Math.max(0, Math.min(100, Math.round((a.share || 0) * 100)))
-        return h('div', { key: 'app-' + a.app, className: 'dsh-h-bar' },
-          h('div', { className: 'dsh-h-bar-line' },
-            h('span', { className: 'dsh-h-bar-name', title: a.app }, a.app),
-            h('span', { className: 'dsh-h-bar-meta' }, fmtDur(a.activeMs) + ' · ' + pct + '%'),
-          ),
-          h('div', { className: 'dsh-h-track' },
-            h('div', { className: 'dsh-h-fill', style: { width: Math.max(2, pct) + '%', opacity: 0.9 } }),
-          ),
-        )
-      }))
-    }
-
-    function CategoryRows(props) {
-      const list = (props.categories || []).slice(0, 8)
-      if (list.length === 0) return h('div', { className: 'dsh-h-faint' }, '还没有分类统计。')
-      return h('div', { className: 'dsh-h-bars' }, list.map((cat) => {
-        const pct = Math.max(0, Math.min(100, Math.round((cat.share || 0) * 100)))
-        return h('div', { key: 'cat-' + cat.name, className: 'dsh-h-bar' },
-          h('div', { className: 'dsh-h-bar-line' },
-            h('span', { className: 'dsh-h-bar-name', title: cat.name }, cat.name),
-            cat.private ? h('span', { className: 'dsh-h-tag', 'data-tone': 'warn' }, '私有 · 不进 AI') : null,
-            cat.uncategorized ? h('span', { className: 'dsh-h-tag' }, '可在设置里加规则') : null,
-            h('span', { className: 'dsh-h-bar-meta' }, fmtDur(cat.activeMs) + ' · ' + pct + '%'),
-          ),
-          h('div', { className: 'dsh-h-track' },
-            h('div', {
-              className: 'dsh-h-fill',
-              style: { width: Math.max(2, pct) + '%', opacity: 0.85, background: cat.private ? C.warn : C.brand },
-            }),
-          ),
-        )
-      }))
     }
 
     function RankBars(props) {
@@ -912,25 +1458,26 @@ window.__ModuleLoader__.load({
       const items = Array.isArray(props.items) ? props.items : []
       const total = vizNum(props.totalMs) || items.reduce((s, it) => s + vizNum(it && it.activeMs), 0)
       if (items.length === 0 || total <= 0) {
-        return h('div', { className: 'dsh-h-empty dsh-h-empty--slim' }, props.emptyText || '暂无明细')
+        return h('div', { className: 'dsh-h-empty dsh-h-empty--slim' }, props.emptyText || tr('暂无明细'))
       }
       const topN = 7
       const rows = items.slice(0, topN).map((it) => {
-        const name = kind === 'app' ? String((it && it.app) || '（未知应用）') : String((it && it.name) || '（未命名）')
+        const rawName = kind === 'app' ? String((it && it.app) || tr('（未知应用）')) : String((it && it.name) || tr('（未命名）'))
+      const name = kind === 'app' ? rawName : trData(rawName)
         const tags = []
         if (kind === 'category') {
-          if (it.private) tags.push({ text: '私有 · 不进 AI', tone: 'warn' })
-          if (it.uncategorized) tags.push({ text: '未分类', tone: 'muted' })
+          if (it.private) tags.push({ text: tr('私有 · 不进 AI'), tone: 'warn' })
+          if (it.uncategorized) tags.push({ text: tr('未分类'), tone: 'muted' })
         }
-        if (kind === 'project' && it.unassigned) tags.push({ text: '未归属', tone: 'muted' })
-        if (kind === 'app' && vizNum(it.titleCount) > 0) tags.push({ text: String(Math.round(vizNum(it.titleCount))) + ' 个标题', tone: 'muted' })
+        if (kind === 'project' && it.unassigned) tags.push({ text: tr('未归属'), tone: 'muted' })
+        if (kind === 'app' && vizNum(it.titleCount) > 0) tags.push({ text: String(Math.round(vizNum(it.titleCount))) + tr(' 个标题'), tone: 'muted' })
         return { name, activeMs: vizNum(it.activeMs), tags, muted: false, unassigned: kind === 'project' && it.unassigned === true }
       })
       const rest = items.slice(topN)
       if (rest.length > 0) {
-        rows.push({ name: '其他（' + rest.length + ' 项）', activeMs: rest.reduce((s, it) => s + vizNum(it && it.activeMs), 0), tags: [], muted: true })
+        rows.push({ name: tr('其他（') + rest.length + tr(' 项）'), activeMs: rest.reduce((s, it) => s + vizNum(it && it.activeMs), 0), tags: [], muted: true })
       }
-      return h('div', { className: 'dsh-h-rank-list', role: 'list', 'aria-label': props.ariaLabel || '排行明细' }, rows.map((row, idx) => {
+      return h('div', { className: 'dsh-h-rank-list', role: 'list', 'aria-label': props.ariaLabel || tr('排行明细') }, rows.map((row, idx) => {
         const pct = total > 0 ? Math.min(100, row.activeMs / total * 100) : 0
         const color = row.muted || row.unassigned ? 'var(--dsh-h-viz-other)'
           : kind === 'category' ? 'var(--dsh-h-viz-' + ((idx % 5) + 1) + ')'
@@ -954,12 +1501,12 @@ window.__ModuleLoader__.load({
       const agg = props.agg || {}
       const [tab, setTab] = useState('app')
       const cfg = {
-        app: { label: '应用', items: agg.apps || [], empty: '这一天还没有应用记录。', foot: '前 7 项 + 其他；按活跃总时长占比；空档不估算。' },
-        category: { label: '分类', items: agg.categories || [], empty: '还没有分类统计。', foot: '按本机分类规则匹配；private 分类不进 AI；未分类可在下方设置「分类规则工作台」补充。' },
-        project: { label: '项目', items: agg.projects || [], empty: '还没有项目记录。', foot: '按设置「项目规则」匹配；未归属的时间可到下方设置「规则 → 项目规则」里补充映射。' },
-      }[tab] || { label: '应用', items: agg.apps || [], empty: '暂无明细', foot: '' }
-      return h(Section, { title: '时间分布', meta: '应用 / 分类 / 项目' },
-        h('div', { className: 'dsh-h-segmented', role: 'tablist', 'aria-label': '时间分布维度' },
+        app: { label: tr('应用'), items: agg.apps || [], empty: tr('这一天还没有应用记录。'), foot: tr('前 7 项 + 其他；按活跃总时长占比；空档不估算。') },
+        category: { label: tr('分类'), items: agg.categories || [], empty: tr('还没有分类统计。'), foot: tr('按本机分类规则匹配；private 分类不进 AI；未分类可在下方设置「分类规则工作台」补充。') },
+        project: { label: tr('项目'), items: agg.projects || [], empty: tr('还没有项目记录。'), foot: tr('按设置「项目规则」匹配；未归属的时间可到下方设置「规则 → 项目规则」里补充映射。') },
+      }[tab] || { label: tr('应用'), items: agg.apps || [], empty: tr('暂无明细'), foot: '' }
+      return h(Section, { title: tr('时间分布'), meta: tr('应用 / 分类 / 项目') },
+        h('div', { className: 'dsh-h-segmented', role: 'tablist', 'aria-label': tr('时间分布维度') },
           ['app', 'category', 'project'].map((key) => h('button', {
             key: 'dist-' + key, type: 'button', role: 'tab', 'aria-selected': tab === key ? 'true' : 'false',
             className: 'dsh-h-seg-btn' + (tab === key ? ' is-active' : ''), onClick: () => setTab(key),
@@ -968,7 +1515,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dsh-h-viz-foot' }, cfg.foot),
       )
       function cfgFor(key) {
-        return key === 'app' ? '应用' : key === 'category' ? '分类' : '项目'
+        return key === 'app' ? tr('应用') : key === 'category' ? tr('分类') : tr('项目')
       }
     }
 
@@ -978,7 +1525,7 @@ window.__ModuleLoader__.load({
       const [activeSeg, setActiveSeg] = React.useState(null)
       const [pinned, setPinned] = React.useState(false)
       if (timeline.length === 0) {
-        return h(Section, { title: '活动时间带', meta: '仅本机' }, h('div', { className: 'dsh-h-empty dsh-h-empty--slim' }, '这一天还没有主要活动片段。'))
+        return h(Section, { title: tr('活动时间带'), meta: tr('仅本机') }, h('div', { className: 'dsh-h-empty dsh-h-empty--slim' }, tr('这一天还没有主要活动片段。')))
       }
       const date = String(props.date || '')
       const parts = date.split('-').map(Number)
@@ -994,20 +1541,20 @@ window.__ModuleLoader__.load({
       const span = (agg.firstActiveAt && agg.lastActiveAt) ? fmtClock(agg.firstActiveAt) + '–' + fmtClock(agg.lastActiveAt) : ''
       const readout = active
         ? fmtClock(active.start) + '–' + fmtClock(active.end) + ' · ' + active.app + (active.title ? ' · ' + active.title : '') + ' · ' + fmtDur(active.activeMs) + (active.project && active.project !== '未归属项目' ? ' · ' + active.project : '')
-        : '显示活跃前 ' + apps.length + ' 的应用 · 共 ' + timeline.length + ' 段' + (vizNum(agg.segmentCount) > timeline.length ? '（按开始时间显示前 ' + timeline.length + ' 段 / 共 ' + agg.segmentCount + ' 段）' : '')
-      return h(Section, { title: '活动时间带', meta: (span ? '活跃范围 ' + span : '仅本机') },
-        h('div', { className: 'dsh-h-lanes', role: 'group', 'aria-label': '活动时间带图' },
+        : tr('显示活跃前 ') + apps.length + tr(' 的应用 · 共 ') + timeline.length + tr(' 段') + (vizNum(agg.segmentCount) > timeline.length ? tr('（按开始时间显示前 ') + timeline.length + tr(' 段 / 共 ') + agg.segmentCount + tr(' 段）') : '')
+      return h(Section, { title: tr('活动时间带'), meta: (span ? tr('活跃范围 ') + span : tr('仅本机')) },
+        h('div', { className: 'dsh-h-lanes', role: 'group', 'aria-label': tr('活动时间带图') },
           rows.map((row) => h('div', { key: 'lane-' + row.app, className: 'dsh-h-lane-row' },
             h('div', { className: 'dsh-h-lane-label', title: row.app }, row.app),
             h('div', { className: 'dsh-h-lane-track' },
               h('span', { className: 'dsh-h-lane-grid', 'aria-hidden': 'true' }),
-              nowPct !== null ? h('span', { className: 'dsh-h-lane-now', style: { left: nowPct + '%' }, title: '现在 ' + fmtClock(now), 'aria-hidden': 'true' }) : null,
+              nowPct !== null ? h('span', { className: 'dsh-h-lane-now', style: { left: nowPct + '%' }, title: tr('现在 ') + fmtClock(now), 'aria-hidden': 'true' }) : null,
               row.segs.map((s) => {
                 const gi = timeline.indexOf(s)
                 const left = Math.max(0, Math.min(100, ((s.start - dayStart) / dayMs) * 100))
                 const right = Math.max(left, Math.min(100, ((Math.min(s.end, dayStart + dayMs) - dayStart) / dayMs) * 100))
                 const width = Math.max(0.25, right - left)
-                const desc = fmtClock(s.start) + '–' + fmtClock(s.end) + ' · ' + s.app + (s.title ? ' · ' + s.title : '') + ' · ' + fmtDur(s.activeMs) + (s.project && s.project !== '未归属项目' ? ' · 项目：' + s.project : '')
+                const desc = fmtClock(s.start) + '–' + fmtClock(s.end) + ' · ' + s.app + (s.title ? ' · ' + s.title : '') + ' · ' + fmtDur(s.activeMs) + (s.project && s.project !== '未归属项目' ? tr(' · 项目：') + trData(s.project) : '')
                 return h('button', {
                   type: 'button', key: 'lane-seg-' + gi, className: 'dsh-h-lane-seg' + (activeSeg === gi ? ' is-active' : ''),
                   style: { left: left + '%', width: width + '%' }, title: desc, 'aria-label': desc,
@@ -1025,12 +1572,12 @@ window.__ModuleLoader__.load({
         ),
         h('div', { className: 'dsh-h-viz-readout', 'aria-live': 'polite' }, readout),
         h('div', { className: 'dsh-h-viz-legend', 'aria-hidden': 'true' },
-          h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-active' }), '活动片段（按应用分泳道）'),
-          nowPct !== null ? h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-line' }), '现在') : null,
+          h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-active' }), tr('活动片段（按应用分泳道）')),
+          nowPct !== null ? h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-line' }), tr('现在')) : null,
         ),
-        h('div', { className: 'dsh-h-viz-foot' }, '每段 = 同一应用同一窗口标题的连续活跃；空白 = 无记录或空闲，不做估算；标题只在本机显示。'),
+        h('div', { className: 'dsh-h-viz-foot' }, tr('每段 = 同一应用同一窗口标题的连续活跃；空白 = 无记录或空闲，不做估算；标题只在本机显示。')),
         Array.isArray(agg.topSegments) && agg.topSegments.length ? h('details', { className: 'dsh-h-subdetails' },
-          h('summary', null, '查看前 ' + Math.min(12, agg.topSegments.length) + ' 段文字明细'),
+          h('summary', null, tr('查看前 ') + Math.min(12, agg.topSegments.length) + tr(' 段文字明细')),
           h(TimelineRows, { segments: agg.topSegments }),
         ) : null,
       )
@@ -1039,17 +1586,17 @@ window.__ModuleLoader__.load({
     function FocusBars(props) {
       const agg = props.agg || {}
       const blocks = Array.isArray(agg.focusBlocks) ? agg.focusBlocks : []
-      if (blocks.length === 0) return h(Section, { title: '专注块 Top 5', meta: '本机' }, h('div', { className: 'dsh-h-empty dsh-h-empty--slim' }, '这一天还没有连续的专注块。'))
+      if (blocks.length === 0) return h(Section, { title: tr('专注块 Top 5'), meta: tr('本机') }, h('div', { className: 'dsh-h-empty dsh-h-empty--slim' }, tr('这一天还没有连续的专注块。')))
       const yMax = niceTimeMax(Math.max(0, ...blocks.map((b) => vizNum(b.activeMs))))
       const median = vizNum(agg.medianBlockMs)
       const medianPct = yMax > 0 ? Math.min(100, (median / yMax) * 100) : 0
-      return h(Section, { title: '专注块 Top 5', meta: '共 ' + Math.round(vizNum(agg.blockCount)) + ' 块' },
-        h('div', { className: 'dsh-h-focus-list', role: 'list', 'aria-label': '最长专注块排行' }, blocks.map((b, idx) => {
+      return h(Section, { title: tr('专注块 Top 5'), meta: tr('共 ') + Math.round(vizNum(agg.blockCount)) + tr(' 块') },
+        h('div', { className: 'dsh-h-focus-list', role: 'list', 'aria-label': tr('最长专注块排行') }, blocks.map((b, idx) => {
           const pct = yMax > 0 ? Math.min(100, vizNum(b.activeMs) / yMax * 100) : 0
-          const desc = (b.period || '') + ' · ' + (b.app || '') + ' · ' + fmtDur(b.activeMs) + (vizNum(agg.activeMs) > 0 ? ' · 占当日活跃 ' + Math.round(vizNum(b.activeMs) / vizNum(agg.activeMs) * 100) + '%' : '')
+          const desc = (b.period || '') + ' · ' + (b.app || '') + ' · ' + fmtDur(b.activeMs) + (vizNum(agg.activeMs) > 0 ? tr(' · 占当日活跃 ') + Math.round(vizNum(b.activeMs) / vizNum(agg.activeMs) * 100) + '%' : '')
           return h('div', { key: 'focus-' + idx, className: 'dsh-h-focus-row', role: 'listitem', tabIndex: 0, title: desc, 'aria-label': desc },
             h('div', { className: 'dsh-h-focus-head' },
-              h('span', { className: 'dsh-h-rank-name', title: b.app || '' }, b.app || '（未知应用）'),
+              h('span', { className: 'dsh-h-rank-name', title: b.app || '' }, b.app || tr('（未知应用）')),
               h('span', { className: 'dsh-h-focus-period' }, b.period || ''),
               h('span', { className: 'dsh-h-rank-val' }, fmtDur(b.activeMs)),
             ),
@@ -1059,13 +1606,13 @@ window.__ModuleLoader__.load({
             ),
           )
         })),
-        h('div', { className: 'dsh-h-viz-foot' }, '专注块 = 同一应用连续活跃（相邻采样间隔 ≤1.5×采样周期；标题变化不打断）· 平均 ' + fmtDur(agg.averageBlockMs || 0) + ' · 中位 ' + fmtDur(agg.medianBlockMs || 0) + (median > 0 ? '（虚线）' : '')),
+        h('div', { className: 'dsh-h-viz-foot' }, tr('专注块 = 同一应用连续活跃（相邻采样间隔 ≤1.5×采样周期；标题变化不打断）· 平均 ') + fmtDur(agg.averageBlockMs || 0) + tr(' · 中位 ') + fmtDur(agg.medianBlockMs || 0) + (median > 0 ? tr('（虚线）') : '')),
       )
     }
 
     function TimelineRows(props) {
       const segs = (props.segments || []).slice().sort((a, b) => a.start - b.start)
-      if (segs.length === 0) return h('div', { className: 'dsh-h-faint' }, '这一天还没有主要活动片段。')
+      if (segs.length === 0) return h('div', { className: 'dsh-h-faint' }, tr('这一天还没有主要活动片段。'))
       return h('div', { className: 'dsh-h-segs' }, segs.map((s, i) => h('div', { key: 'seg-' + s.start + '-' + i, className: 'dsh-h-seg' },
         h('div', { className: 'dsh-h-seg-time' }, s.period),
         h('div', { className: 'dsh-h-seg-body' },
@@ -1085,7 +1632,7 @@ window.__ModuleLoader__.load({
       const days = weekly && Array.isArray(weekly.days) ? weekly.days : []
       const [active, setActive] = React.useState(null)
       if (!weekly || days.length === 0) {
-        return h(Section, { title: '近 7 天趋势', meta: '本机 · 不含 AI' }, h('div', { className: 'dsh-h-faint' }, '最近 7 天还没有可用数据。'))
+        return h(Section, { title: tr('近 7 天趋势'), meta: tr('本机 · 不含 AI') }, h('div', { className: 'dsh-h-faint' }, tr('最近 7 天还没有可用数据。')))
       }
       const cur = weekly.current || {}
       const deltas = weekly.delta || {}
@@ -1093,19 +1640,19 @@ window.__ModuleLoader__.load({
       const yMax = niceTimeMax(Math.max(0, ...days.map((d) => vizNum(d.activeMs))))
       const maxSw = Math.max(0, ...days.map((d) => vizNum(d.switches)))
       const pct = deltas.activePct
-      const deltaText = pct == null ? null : (pct === 0 ? '持平' : (pct > 0 ? '▲ +' : '▼ −') + Math.abs(pct) + '%')
+      const deltaText = pct == null ? null : (pct === 0 ? tr('持平') : (pct > 0 ? '▲ +' : '▼ −') + Math.abs(pct) + '%')
       const selectable = typeof props.onSelectDate === 'function'
       const describe = (d) => {
         const label = String(d.date || '').slice(5)
         const wd = weekdayChar(d.date)
-        if (!d.hasData) return label + (wd ? ' 周' + wd : '') + ' · 无记录'
-        return label + (wd ? ' 周' + wd : '') + ' · 活跃 ' + fmtDur(d.activeMs) + ' · 切换 ' + Math.round(vizNum(d.switches)) + ' 次 · 最长专注 ' + fmtDur(d.longestFocusMs || 0)
+        if (!d.hasData) return label + (wd ? tr(' 周') + wd : '') + tr(' · 无记录')
+        return label + (wd ? tr(' 周') + wd : '') + tr(' · 活跃 ') + fmtDur(d.activeMs) + tr(' · 切换 ') + Math.round(vizNum(d.switches)) + tr(' 次 · 最长专注 ') + fmtDur(d.longestFocusMs || 0)
       }
-      const summary = '近 7 天 ' + fmtDur(cur.totalActiveMs || 0) + ' · 日均 ' + fmtDur(cur.averageActiveMs || 0) + '（按 ' + Math.round(vizNum(cur.daysWithData)) + ' 天有记录）' + (deltaText ? ' · 较前 7 天 ' + deltaText : ' · 前 7 天无记录，暂不可比')
-      const readout = active !== null && days[active] ? describe(days[active]) + (selectable && days[active].hasData ? ' · 点击或回车切换到这一天' : '') : summary
-      return h(Section, { title: '近 7 天趋势', meta: '本机 · 不含 AI' },
+      const summary = tr('近 7 天 ') + fmtDur(cur.totalActiveMs || 0) + tr(' · 日均 ') + fmtDur(cur.averageActiveMs || 0) + tr('（按 ') + Math.round(vizNum(cur.daysWithData)) + tr(' 天有记录）') + (deltaText ? tr(' · 较前 7 天 ') + deltaText : tr(' · 前 7 天无记录，暂不可比'))
+      const readout = active !== null && days[active] ? describe(days[active]) + (selectable && days[active].hasData ? tr(' · 点击或回车切换到这一天') : '') : summary
+      return h(Section, { title: tr('近 7 天趋势'), meta: tr('本机 · 不含 AI') },
         !hasAny
-          ? h('div', { className: 'dsh-h-faint' }, '最近 7 天还没有可用数据。')
+          ? h('div', { className: 'dsh-h-faint' }, tr('最近 7 天还没有可用数据。'))
           : h(React.Fragment, null,
               h('div', { className: 'dsh-h-viz dsh-h-week-viz' },
                 h('div', { className: 'dsh-h-viz-body' },
@@ -1114,10 +1661,10 @@ window.__ModuleLoader__.load({
                   ),
                   h('div', { className: 'dsh-h-viz-plot' },
                     h('div', { className: 'dsh-h-viz-grid', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
-                    h('div', { className: 'dsh-h-week-cols', role: 'group', 'aria-label': '近 7 天活跃、最长专注与切换趋势图' }, days.map((d, i) => {
+                    h('div', { className: 'dsh-h-week-cols', role: 'group', 'aria-label': tr('近 7 天活跃、最长专注与切换趋势图') }, days.map((d, i) => {
                       const activeH = yMax > 0 ? Math.min(100, vizNum(d.activeMs) / yMax * 100) : 0
                       const focusH = yMax > 0 ? Math.min(100, vizNum(d.longestFocusMs) / yMax * 100) : 0
-                      const desc = describe(d) + (selectable && d.hasData ? ' · 点击或回车切换到这一天' : '')
+                      const desc = describe(d) + (selectable && d.hasData ? tr(' · 点击或回车切换到这一天') : '')
                       return h('button', {
                         type: 'button', key: 'wk-' + d.date,
                         className: 'dsh-h-week-col' + (d.date === props.selectedDate ? ' is-active' : '') + (d.hasData ? '' : ' is-empty') + (active === i ? ' is-hover' : ''),
@@ -1136,7 +1683,7 @@ window.__ModuleLoader__.load({
                           h('i', { style: { bottom: Math.round(vizNum(d.switches) / maxSw * 10) + 'px', opacity: d.hasData && vizNum(d.switches) > 0 ? 1 : 0 } }),
                         ) : null,
                         h('span', { className: 'dsh-h-week-day' + (d.date === props.selectedDate ? ' is-active' : ''), 'aria-hidden': 'true' },
-                          weekdayChar(d.date) ? '周' + weekdayChar(d.date) : '', h('br'), String(d.date || '').slice(5),
+                          weekdayChar(d.date) ? tr('周') + weekdayChar(d.date) : '', h('br'), String(d.date || '').slice(5),
                         ),
                       )
                     })),
@@ -1144,18 +1691,18 @@ window.__ModuleLoader__.load({
                 ),
                 h('div', { className: 'dsh-h-viz-readout', 'aria-live': 'polite' }, readout),
                 h('div', { className: 'dsh-h-viz-legend', 'aria-hidden': 'true' },
-                  h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-tint' }), '活跃总时长'),
-                  h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-focus' }), '最长专注块'),
-                  maxSw > 0 ? h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-dot' }), '切换') : null,
+                  h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-tint' }), tr('活跃总时长')),
+                  h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-swatch is-focus' }), tr('最长专注块')),
+                  maxSw > 0 ? h('span', { className: 'dsh-h-leg' }, h('i', { className: 'dsh-h-leg-dot' }), tr('切换')) : null,
                 ),
               ),
               h('div', { className: 'dsh-h-trend-summary' },
-                h('span', { className: 'dsh-h-trend-total' }, '近 7 天 ' + fmtDur(cur.totalActiveMs || 0)),
-                h('span', { style: { color: 'var(--dsh-h-secondary)' } }, '日均 ' + fmtDur(cur.averageActiveMs || 0)),
-                deltaText ? h('span', { style: { color: 'var(--dsh-h-secondary)' } }, '较前 7 天 ' + deltaText) : h('span', { style: { color: 'var(--dsh-h-secondary)' } }, '前 7 天无记录，暂不可比'),
+                h('span', { className: 'dsh-h-trend-total' }, tr('近 7 天 ') + fmtDur(cur.totalActiveMs || 0)),
+                h('span', { style: { color: 'var(--dsh-h-secondary)' } }, tr('日均 ') + fmtDur(cur.averageActiveMs || 0)),
+                deltaText ? h('span', { style: { color: 'var(--dsh-h-secondary)' } }, tr('较前 7 天 ') + deltaText) : h('span', { style: { color: 'var(--dsh-h-secondary)' } }, tr('前 7 天无记录，暂不可比')),
               ),
-              weekly.busiestDay ? h('div', { className: 'dsh-h-viz-foot' }, '最活跃：' + String(weekly.busiestDay.date).slice(5) + ' · ' + fmtDur(weekly.busiestDay.activeMs) + ' · ' + (weekly.busiestDay.switches || 0) + ' 次切换') : null,
-              h('div', { className: 'dsh-h-viz-foot' }, '浅柱 = 活跃总时长，深柱 = 其中最长专注块，点 = 切换次数；点击柱子可切换日期；基于每日聚合快照（raw 轮转后仍保留），只在本机统计。'),
+              weekly.busiestDay ? h('div', { className: 'dsh-h-viz-foot' }, tr('最活跃：') + String(weekly.busiestDay.date).slice(5) + ' · ' + fmtDur(weekly.busiestDay.activeMs) + ' · ' + (weekly.busiestDay.switches || 0) + tr(' 次切换')) : null,
+              h('div', { className: 'dsh-h-viz-foot' }, tr('浅柱 = 活跃总时长，深柱 = 其中最长专注块，点 = 切换次数；点击柱子可切换日期；基于每日聚合快照（raw 轮转后仍保留），只在本机统计。')),
             ),
       )
     }
@@ -1166,14 +1713,14 @@ window.__ModuleLoader__.load({
       const due = props.experiments && Array.isArray(props.experiments.due) ? props.experiments.due : []
       if (due.length === 0) return null
       return h('div', { className: 'dsh-h-expcard' },
-        h('div', { className: 'dsh-h-expcard-label' }, '小实验待反馈'),
+        h('div', { className: 'dsh-h-expcard-label' }, tr('小实验待反馈')),
         due.map((it) => h('div', { key: 'exp-' + it.id, className: 'dsh-h-expcard-item' },
-          h('div', { className: 'dsh-h-faint' }, (it.targetDate === props.today ? '今天' : String(it.targetDate).slice(5)) + ' 的小实验 · 昨天日报里答应的'),
+          h('div', { className: 'dsh-h-faint' }, (it.targetDate === props.today ? tr('今天') : String(it.targetDate).slice(5)) + tr(' 的小实验 · 昨天日报里答应的')),
           h('div', { className: 'dsh-h-expcard-text' }, it.text),
           h('div', { className: 'dsh-h-actions' },
-            h(Button, { variant: 'quiet', onClick: () => props.onResolve(it.id, 'tried'), disabled: Boolean(props.busy) }, '试了'),
-            h(Button, { variant: 'quiet', onClick: () => props.onResolve(it.id, 'skipped'), disabled: Boolean(props.busy) }, '没试'),
-            h(Button, { variant: 'quiet', onClick: () => props.onResolve(it.id, 'later'), disabled: Boolean(props.busy) }, '改天'),
+            h(Button, { variant: 'quiet', onClick: () => props.onResolve(it.id, 'tried'), disabled: Boolean(props.busy) }, tr('试了')),
+            h(Button, { variant: 'quiet', onClick: () => props.onResolve(it.id, 'skipped'), disabled: Boolean(props.busy) }, tr('没试')),
+            h(Button, { variant: 'quiet', onClick: () => props.onResolve(it.id, 'later'), disabled: Boolean(props.busy) }, tr('改天')),
           ),
         )),
       )
@@ -1201,7 +1748,7 @@ window.__ModuleLoader__.load({
         h('div', null,
           h('div', { className: 'dsh-h-summary' + (longSummary && !summaryOpen ? ' is-clamped' : '') }, summaryText),
           longSummary ? h('div', { className: 'dsh-h-actions', style: { marginTop: 4 } },
-            h(Button, { variant: 'quiet', onClick: () => setSummaryOpen((v) => !v) }, summaryOpen ? '收起摘要' : '展开全文'),
+            h(Button, { variant: 'quiet', onClick: () => setSummaryOpen((v) => !v) }, summaryOpen ? tr('收起摘要') : tr('展开全文')),
           ) : null,
         ),
         shownSuggestions.map((s, i) => h('div', { key: 'sug-' + i, className: 'dsh-h-sug' },
@@ -1210,24 +1757,24 @@ window.__ModuleLoader__.load({
             h('span', { className: 'dsh-h-sug-title' }, s.title || ''),
           ),
           h('div', { className: 'dsh-h-sug-detail' }, s.detail || ''),
-          s.evidence ? h('div', { className: 'dsh-h-evidence' }, '证据：' + s.evidence) : null,
+          s.evidence ? h('div', { className: 'dsh-h-evidence' }, tr('证据：') + s.evidence) : null,
         )),
         suggestions.length > 2 ? h('div', { className: 'dsh-h-actions' },
-          h(Button, { variant: 'quiet', onClick: () => setShowAllSuggestions((v) => !v) }, showAllSuggestions ? '收起建议（只看前 2 条）' : '展开全部 ' + suggestions.length + ' 条建议'),
+          h(Button, { variant: 'quiet', onClick: () => setShowAllSuggestions((v) => !v) }, showAllSuggestions ? tr('收起建议（只看前 2 条）') : tr('展开全部 ') + suggestions.length + tr(' 条建议')),
         ) : null,
         rep.tomorrowExperiment ? h('div', { className: 'dsh-h-experiment' },
-          h('div', { className: 'dsh-h-experiment-label' }, '明天试一件事'),
+          h('div', { className: 'dsh-h-experiment-label' }, tr('明天试一件事')),
           h('div', { className: 'dsh-h-wrap' }, rep.tomorrowExperiment),
           h('div', { className: 'dsh-h-actions', style: { marginTop: 4 } },
             adopted
-              ? h('span', { className: 'dsh-h-faint' }, adopted.status === 'tried' ? '已反馈：试了'
-                : adopted.status === 'skipped' ? '已反馈：没试'
-                  : '已设为小实验（' + String(adopted.targetDate).slice(5) + ' 反馈）')
+              ? h('span', { className: 'dsh-h-faint' }, adopted.status === 'tried' ? tr('已反馈：试了')
+                : adopted.status === 'skipped' ? tr('已反馈：没试')
+                  : tr('已设为小实验（') + String(adopted.targetDate).slice(5) + tr(' 反馈）'))
               : h(Button, {
                   variant: 'quiet',
                   onClick: () => props.onAdoptExperiment(rep.tomorrowExperiment),
                   disabled: Boolean(props.experimentBusy),
-                }, data.date === data.today ? '设为明天的小实验' : '设为次日的小实验'),
+                }, data.date === data.today ? tr('设为明天的小实验') : tr('设为次日的小实验')),
           ),
         ) : null,
         (focus.length > 0 || distractions.length > 0 || data.report.markdown) ? h('details', {
@@ -1235,27 +1782,27 @@ window.__ModuleLoader__.load({
           open: Boolean(props.detailsOpen),
           onToggle: props.onToggleDetails,
         },
-          h('summary', null, '专注时段、干扰与完整日报'),
+          h('summary', null, tr('专注时段、干扰与完整日报')),
           h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 } },
             focus.length > 0 ? h('div', null,
-              h('div', { className: 'dsh-h-row-title', style: { fontSize: 11.5, color: C.secondary, marginBottom: 3 } }, '专注时段'),
+              h('div', { className: 'dsh-h-row-title', style: { fontSize: 11.5, color: C.secondary, marginBottom: 3 } }, tr('专注时段')),
               focus.map((b, i) => h('div', { key: 'fb-' + i, className: 'dsh-h-wrap', style: { marginBottom: 3 } },
-                h('span', null, b.period || '—'), ' · ', b.app || '—', b.minutes ? '（' + b.minutes + ' 分钟）' : '', b.note ? ' — ' + b.note : '')),
+                h('span', null, b.period || '—'), ' · ', b.app || '—', b.minutes ? '（' + b.minutes + tr(' 分钟）') : '', b.note ? ' — ' + b.note : '')),
             ) : null,
             distractions.length > 0 ? h('div', null,
-              h('div', { className: 'dsh-h-row-title', style: { fontSize: 11.5, color: C.secondary, marginBottom: 3 } }, '干扰与碎片'),
+              h('div', { className: 'dsh-h-row-title', style: { fontSize: 11.5, color: C.secondary, marginBottom: 3 } }, tr('干扰与碎片')),
               distractions.map((d, i) => h('div', { key: 'ds-' + i, className: 'dsh-h-wrap', style: { marginBottom: 4 } },
                 h('span', { style: { fontWeight: 600 } }, d.title || '—'), '：', d.evidence || '', d.impact ? ' → ' + d.impact : '')),
             ) : null,
             data.report.markdown ? h('details', { className: 'dsh-h-subdetails' },
-              h('summary', null, 'Markdown 原文'),
+              h('summary', null, tr('Markdown 原文')),
               h('pre', { className: 'dsh-h-code' }, data.report.markdown),
             ) : null,
           ),
         ) : null,
         h('div', { className: 'dsh-h-report-foot' },
-          h('span', { className: 'dsh-h-faint' }, [meta.generatedAt ? '生成于 ' + fmtClock(meta.generatedAt) : '', meta.model ? '模型 ' + meta.model : ''].filter(Boolean).join(' · ')),
-          data.report.markdown ? h(Button, { onClick: props.onCopy, variant: 'quiet' }, props.copied ? '已复制' : '复制 Markdown') : null,
+          h('span', { className: 'dsh-h-faint' }, [meta.generatedAt ? tr('生成于 ') + fmtClock(meta.generatedAt) : '', meta.model ? tr('模型 ') + meta.model : ''].filter(Boolean).join(' · ')),
+          data.report.markdown ? h(Button, { onClick: props.onCopy, variant: 'quiet' }, props.copied ? tr('已复制') : tr('复制 Markdown')) : null,
         ),
       )
     }
@@ -1270,46 +1817,46 @@ window.__ModuleLoader__.load({
           if (e.currentTarget && e.currentTarget.open && !preview && !props.previewLoading) props.onOpen()
         },
       },
-        h('summary', null, '查看将发送给 AI 的数据'),
+        h('summary', null, tr('查看将发送给 AI 的数据')),
         h('div', { className: 'dsh-h-preview-body' },
-          props.previewLoading ? h('div', { className: 'dsh-h-faint' }, '读取中…') : null,
-          props.previewError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, '预览失败：' + props.previewError,
+          props.previewLoading ? h('div', { className: 'dsh-h-faint' }, tr('读取中…')) : null,
+          props.previewError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, tr('预览失败：') + props.previewError,
         h('div', { className: 'dsh-h-actions dsh-h-actions--tight', style: { marginTop: 6 } },
-          h(Button, { onClick: props.onReload, variant: 'quiet', disabled: props.previewLoading }, props.previewLoading ? '读取中…' : '重试读取预览'),
+          h(Button, { onClick: props.onReload, variant: 'quiet', disabled: props.previewLoading }, props.previewLoading ? tr('读取中…') : tr('重试读取预览')),
         )) : null,
           preview ? h('div', null,
-            h('div', { className: 'dsh-h-faint' }, '日期 ' + preview.date + ' · 完整提示词共 ' + preview.chars + ' 字符（与「立即分析」使用同一个构建函数，预览不会调用模型）'),
+            h('div', { className: 'dsh-h-faint' }, tr('日期 ') + preview.date + tr(' · 完整提示词共 ') + preview.chars + tr(' 字符（与「立即分析」使用同一个构建函数，预览不会调用模型）')),
             (() => {
               const p = preview.payload || {}
               const chips = []
               if (p.privacy) {
-                chips.push('标题：' + (p.privacy.titleMode === 'none' ? '不发送' : '脱敏'))
-                chips.push('未分类：' + (p.privacy.excludedUncategorized ? '不进 AI' : '按规则进入'))
-                if (Number(p.privacy.withheldMinutes) > 0) chips.push('隐私扣除 ' + p.privacy.withheldMinutes + ' 分钟')
+                chips.push(tr('标题：') + (p.privacy.titleMode === 'none' ? tr('不发送') : tr('脱敏')))
+                chips.push(tr('未分类：') + (p.privacy.excludedUncategorized ? tr('不进 AI') : tr('按规则进入')))
+                if (Number(p.privacy.withheldMinutes) > 0) chips.push(tr('隐私扣除 ') + p.privacy.withheldMinutes + tr(' 分钟'))
               }
-              if (p.coverage) chips.push('导出/活跃 ' + (p.coverage.exportedMinutes ?? '—') + '/' + (p.coverage.activeMinutes ?? '—') + ' 分钟')
-              if (Array.isArray(p.apps)) chips.push('应用 ' + p.apps.length + ' 项')
-              if (Array.isArray(p.categories)) chips.push('分类 ' + p.categories.length + ' 项')
-              if (Array.isArray(p.projects)) chips.push('项目 ' + p.projects.length + ' 项')
-              if (Array.isArray(p.topActivitySegments)) chips.push('片段 ' + p.topActivitySegments.length + ' 段')
-              if (Array.isArray(p.experiments)) chips.push('实验反馈 ' + p.experiments.length + ' 条')
+              if (p.coverage) chips.push(tr('导出/活跃 ') + (p.coverage.exportedMinutes ?? '—') + '/' + (p.coverage.activeMinutes ?? '—') + tr(' 分钟'))
+              if (Array.isArray(p.apps)) chips.push(tr('应用 ') + p.apps.length + tr(' 项'))
+              if (Array.isArray(p.categories)) chips.push(tr('分类 ') + p.categories.length + tr(' 项'))
+              if (Array.isArray(p.projects)) chips.push(tr('项目 ') + p.projects.length + tr(' 项'))
+              if (Array.isArray(p.topActivitySegments)) chips.push(tr('片段 ') + p.topActivitySegments.length + tr(' 段'))
+              if (Array.isArray(p.experiments)) chips.push(tr('实验反馈 ') + p.experiments.length + tr(' 条'))
               return h('div', { className: 'dsh-h-chips' }, chips.map((c, i) => h('span', { key: 'pchip-' + i, className: 'dsh-h-chip' }, c)))
             })(),
             h('div', { className: 'dsh-h-actions dsh-h-actions--tight', style: { marginTop: 6 } },
-              h(Button, { onClick: props.onReload, variant: 'quiet' }, '重新读取预览'),
+              h(Button, { onClick: props.onReload, variant: 'quiet' }, tr('重新读取预览')),
             ),
             h('details', { className: 'dsh-h-subdetails' },
-              h('summary', null, '查看将发送的聚合 JSON'),
+              h('summary', null, tr('查看将发送的聚合 JSON')),
               h('pre', { className: 'dsh-h-code' }, JSON.stringify(preview.payload, null, 2)),
             ),
             h('details', { className: 'dsh-h-subdetails' },
-              h('summary', null, '完整提示词'),
+              h('summary', null, tr('完整提示词')),
               h('pre', { className: 'dsh-h-code' }, preview.prompt || ''),
             ),
           ) : (!props.previewLoading && !props.previewError
             ? h('div', { className: 'dsh-h-actions dsh-h-actions--tight' },
-                h(Button, { onClick: props.onOpen, variant: 'quiet' }, '读取预览'),
-                h('span', { className: 'dsh-h-faint' }, '内容按当前隐私设置实时生成，不会调用模型。'),
+                h(Button, { onClick: props.onOpen, variant: 'quiet' }, tr('读取预览')),
+                h('span', { className: 'dsh-h-faint' }, tr('内容按当前隐私设置实时生成，不会调用模型。')),
               )
             : null),
         ),
@@ -1332,75 +1879,75 @@ window.__ModuleLoader__.load({
       }, [props.date, retry])
       const p = data && data.payload ? data.payload : null
       const b = p && p.baseline ? p.baseline : null
-      if (loading && !p) return h(Section, { title: '与 AI 基线对比', meta: 'AI 可见口径 · 不调用模型' }, h('div', { className: 'dsh-h-faint' }, '读取 AI 可见基线…'))
-      if (error && !p) return h(Section, { title: '与 AI 基线对比', meta: 'AI 可见口径 · 不调用模型' },
-        h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, '基线暂不可用：' + error),
-        h('div', { className: 'dsh-h-actions' }, h(Button, { variant: 'quiet', onClick: () => setRetry((k) => k + 1) }, '重试读取基线')),
+      if (loading && !p) return h(Section, { title: tr('与 AI 基线对比'), meta: tr('AI 可见口径 · 不调用模型') }, h('div', { className: 'dsh-h-faint' }, tr('读取 AI 可见基线…')))
+      if (error && !p) return h(Section, { title: tr('与 AI 基线对比'), meta: tr('AI 可见口径 · 不调用模型') },
+        h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, tr('基线暂不可用：') + error),
+        h('div', { className: 'dsh-h-actions' }, h(Button, { variant: 'quiet', onClick: () => setRetry((k) => k + 1) }, tr('重试读取基线'))),
       )
-      if (!b || !(Number(b.daysWithData) > 0)) return h(Section, { title: '与 AI 基线对比', meta: 'AI 可见口径 · 不调用模型' }, h('div', { className: 'dsh-h-faint' }, '过去 7 天还没有 AI 可见的基线数据。'))
+      if (!b || !(Number(b.daysWithData) > 0)) return h(Section, { title: tr('与 AI 基线对比'), meta: tr('AI 可见口径 · 不调用模型') }, h('div', { className: 'dsh-h-faint' }, tr('过去 7 天还没有 AI 可见的基线数据。')))
       const fmtMin = (v) => (v === null || v === undefined ? '—' : fmtDur(Number(v) * 60000))
-      const fmtNum = (v) => (v === null || v === undefined ? '—' : Math.round(Number(v)) + ' 次')
+      const fmtNum = (v) => (v === null || v === undefined ? '—' : Math.round(Number(v)) + tr(' 次'))
       const metrics = [
-        { key: 'activeMinutes', label: '活跃时长', fmt: fmtMin },
-        { key: 'appSwitchCount', label: '应用切换', fmt: fmtNum },
-        { key: 'averageFocusBlockMinutes', label: '平均专注块', fmt: fmtMin },
+        { key: 'activeMinutes', label: tr('活跃时长'), fmt: fmtMin },
+        { key: 'appSwitchCount', label: tr('应用切换'), fmt: fmtNum },
+        { key: 'averageFocusBlockMinutes', label: tr('平均专注块'), fmt: fmtMin },
       ]
       const daily = Array.isArray(b.dailyActiveMinutes) ? b.dailyActiveMinutes : []
       const dailyMax = Math.max(1, ...daily.map((d) => vizNum(d.activeMinutes)))
-      return h(Section, { title: '与 AI 基线对比', meta: 'AI 可见口径 · 不调用模型' },
-        h('div', { className: 'dsh-h-viz-foot' }, '今日 AI 可见活跃 ' + fmtMin(p.activeMinutes) + ' · 基线基于 ' + b.daysWithData + ' 天（前 7 个日历日，不含所选日）· 与概览的本机全量口径不同'),
+      return h(Section, { title: tr('与 AI 基线对比'), meta: tr('AI 可见口径 · 不调用模型') },
+        h('div', { className: 'dsh-h-viz-foot' }, tr('今日 AI 可见活跃 ') + fmtMin(p.activeMinutes) + tr(' · 基线基于 ') + b.daysWithData + tr(' 天（前 7 个日历日，不含所选日）· 与概览的本机全量口径不同')),
         h('div', { className: 'dsh-h-base-list' }, metrics.map((m) => {
           const cur = Number(p[m.key]) || 0
           const y = b.yesterday ? Number(b.yesterday[m.key]) : null
           const a = b.avg7d ? Number(b.avg7d[m.key]) : null
           const max = Math.max(1, cur, y || 0, a || 0)
-          const rows = [['今天', cur, 'is-today'], ['昨日', y, 'is-yesterday'], ['7 日均', a, 'is-avg']]
+          const rows = [[tr('今天'), cur, 'is-today'], [tr('昨日'), y, 'is-yesterday'], [tr('7 日均'), a, 'is-avg']]
           return h('div', { key: 'base-' + m.key, className: 'dsh-h-base-metric' },
-            h('div', { className: 'dsh-h-base-title' }, m.label, h('span', { className: 'dsh-h-base-today' }, '今天 ' + m.fmt(cur))),
+            h('div', { className: 'dsh-h-base-title' }, m.label, h('span', { className: 'dsh-h-base-today' }, tr('今天 ') + m.fmt(cur))),
             h('div', { className: 'dsh-h-base-bars' }, rows.map(([label, val, cls]) => h('div', { key: label, className: 'dsh-h-base-bar-row' },
               h('span', { className: 'dsh-h-base-bar-label' }, label),
               h('div', { className: 'dsh-h-base-track' }, val === null ? null : h('span', { className: 'dsh-h-base-fill ' + cls, style: { width: (Number(val) / max * 100) + '%', minWidth: Number(val) > 0 ? '2px' : undefined } })),
-              h('span', { className: 'dsh-h-base-val' }, val === null ? '无数据' : m.fmt(val)),
+              h('span', { className: 'dsh-h-base-val' }, val === null ? tr('无数据') : m.fmt(val)),
             ))),
           )
         })),
         daily.length > 0 ? h('div', { className: 'dsh-h-base-daily' },
-          h('div', { className: 'dsh-h-faint' }, '前 7 天每日 AI 可见活跃（分钟）'),
+          h('div', { className: 'dsh-h-faint' }, tr('前 7 天每日 AI 可见活跃（分钟）')),
           h('div', { className: 'dsh-h-base-daily-cols' }, daily.map((d, i) => h('div', { key: 'bd-' + i, className: 'dsh-h-base-daily-col', title: d.date + ' · ' + fmtMin(d.activeMinutes) },
             h('div', { className: 'dsh-h-base-daily-track' }, h('span', { style: { height: Math.max(2, Math.round(vizNum(d.activeMinutes) / dailyMax * 100)) + '%' } })),
             h('span', { className: 'dsh-h-base-daily-day' }, String(d.date || '').slice(5)),
           ))),
         ) : null,
-        h('div', { className: 'dsh-h-viz-foot' }, '本图只读 AI 可见数字（私有分类与按设置排除的未分类不进此图），不是本机全量；基线 = 前 7 个日历日中 AI 可见且有数据的天，昨日/7 日均值各条独立显示。'),
+        h('div', { className: 'dsh-h-viz-foot' }, tr('本图只读 AI 可见数字（私有分类与按设置排除的未分类不进此图），不是本机全量；基线 = 前 7 个日历日中 AI 可见且有数据的天，昨日/7 日均值各条独立显示。')),
       )
     }
 
     function ReportSection(props) {
       const { reportData, analyzing, hasEnough, liveError } = props
       return h(Section, {
-        title: 'AI 日报与建议',
+        title: tr('AI 日报与建议'),
         right: h(Button, {
           variant: 'primary',
           onClick: props.onAnalyze,
           disabled: analyzing || !hasEnough,
-          title: hasEnough ? '' : '这一天的活跃记录不足 1 分钟，无法分析',
-        }, analyzing ? '分析中…' : reportData ? '重新分析' : '立即分析'),
+          title: hasEnough ? '' : tr('这一天的活跃记录不足 1 分钟，无法分析'),
+        }, analyzing ? tr('分析中…') : reportData ? tr('重新分析') : tr('立即分析')),
       },
-        analyzing ? h('div', { className: 'dsh-h-faint' }, '模型正在阅读这一天的统计上下文（按你的隐私设置生成），通常需要几十秒…') : null,
+        analyzing ? h('div', { className: 'dsh-h-faint' }, tr('模型正在阅读这一天的统计上下文（按你的隐私设置生成），通常需要几十秒…')) : null,
         (!analyzing && !reportData) ? (
           liveError
             ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', style: { display: 'flex', flexDirection: 'column', gap: 6 } },
-                h('div', null, '自动/上次分析失败：' + liveError),
-                hasEnough ? h('div', null, h(Button, { onClick: props.onAnalyze }, '重试分析')) : null,
+                h('div', null, tr('自动/上次分析失败：') + liveError),
+                hasEnough ? h('div', null, h(Button, { onClick: props.onAnalyze }, tr('重试分析'))) : null,
               )
             : h('div', { className: 'dsh-h-empty' },
-                h('div', null, hasEnough ? (props.data.date === props.data.today ? '今天还没有日报。' : '这一天还没有日报。') : '这一天还没有可分析的活跃记录。'),
+                h('div', null, hasEnough ? (props.data.date === props.data.today ? tr('今天还没有日报。') : tr('这一天还没有日报。')) : tr('这一天还没有可分析的活跃记录。')),
                 h('div', { className: 'dsh-h-faint' }, props.settings.autoAnalyze
-                  ? '每天 ' + props.settings.analysisTime + ' 自动生成；现在也可以点右上角“立即分析”。'
-                  : '自动分析已关闭；需要时点右上角“立即分析”。'),
+                  ? tr('每天 ') + props.settings.analysisTime + tr(' 自动生成；现在也可以点右上角“立即分析”。')
+                  : tr('自动分析已关闭；需要时点右上角“立即分析”。')),
               )
         ) : null,
-        (reportData && liveError) ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, '重新分析失败，下面是上一次的日报：' + liveError) : null,
+        (reportData && liveError) ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, tr('重新分析失败，下面是上一次的日报：') + liveError) : null,
         reportData ? h(ReportBlock, {
           data: props.data,
           detailsOpen: props.detailsOpen,
@@ -1445,7 +1992,7 @@ window.__ModuleLoader__.load({
         }
       }, [data.date, apps.length])
       if (apps.length === 0) {
-        return h('div', { className: 'dsh-h-faint' }, '今天没有未分类活动（按当前规则）——无需补充规则。')
+        return h('div', { className: 'dsh-h-faint' }, tr('今天没有未分类活动（按当前规则）——无需补充规则。'))
       }
       const uncat = (data.aggregation.categories || []).find((c) => c.uncategorized)
       const uncatMs = uncat ? uncat.activeMs : 0
@@ -1460,10 +2007,10 @@ window.__ModuleLoader__.load({
         if (busy) return
         const cleanName = String(name || '').trim()
         const cleanRegex = String(regex || '').trim()
-        if (!cleanName || !cleanRegex) { setError('请填写分类名与正则表达式'); return }
+        if (!cleanName || !cleanRegex) { setError(tr('请填写分类名与正则表达式')); return }
         setBusy(true); setError(''); setHint('')
         try {
-          const current = parseJsonArrayText(draft.categoriesText, '分类规则')
+          const current = parseJsonArrayText(draft.categoriesText, tr('分类规则'))
           const res = await postJson('/categories/preview', { date: data.date, categories: [...current, { name: cleanName, regex: cleanRegex }] })
           setPreview(res)
         } catch (e) {
@@ -1473,33 +2020,33 @@ window.__ModuleLoader__.load({
       function handleAddRule() {
         const cleanName = String(name || '').trim()
         const cleanRegex = String(regex || '').trim()
-        if (!cleanName || !cleanRegex) { setError('请填写分类名与正则表达式'); return }
+        if (!cleanName || !cleanRegex) { setError(tr('请填写分类名与正则表达式')); return }
         try {
-          const current = parseJsonArrayText(draft.categoriesText, '分类规则')
-          if (current.some((r) => r && r.name === cleanName && r.regex === cleanRegex)) { setHint('这条规则已经在草稿里了'); return }
+          const current = parseJsonArrayText(draft.categoriesText, tr('分类规则'))
+          if (current.some((r) => r && r.name === cleanName && r.regex === cleanRegex)) { setHint(tr('这条规则已经在草稿里了')); return }
           applyDraft({ categoriesText: JSON.stringify([...current, { name: cleanName, regex: cleanRegex }], null, 2) })
-          setHint('已加入分类规则草稿 —— 点下方「保存设置」后生效')
+          setHint(tr('已加入分类规则草稿 —— 点下方「保存设置」后生效'))
           setError('')
         } catch (e) { setError(String((e && e.message) || e)) }
       }
       return h('div', { className: 'dsh-h-expcard' },
-        h('div', { className: 'dsh-h-expcard-label' }, '分类规则工作台 · 未分类 Top 应用（' + data.date + '）'),
+        h('div', { className: 'dsh-h-expcard-label' }, tr('分类规则工作台 · 未分类 Top 应用（') + data.date + '）'),
         h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 6 } }, currentApps.map((a) => h(Button, {
           key: 'wb-' + a.app, variant: a.app === selectedApp ? 'primary' : 'quiet', onClick: () => selectApp(a.app),
           style: { padding: '2px 8px', fontSize: 11.5 },
         }, a.app + ' · ' + fmtDur(a.activeMs)))),
-        h('div', { className: 'dsh-h-faint' }, '当前未分类 ' + fmtDur(uncatMs) + '（' + Math.round((uncatShare || 0) * 100) + '%）；选中应用后填写分类名并试算，结果只在当前日期回放、不会调用 AI。'),
+        h('div', { className: 'dsh-h-faint' }, tr('当前未分类 ') + fmtDur(uncatMs) + '（' + Math.round((uncatShare || 0) * 100) + tr('%）；选中应用后填写分类名并试算，结果只在当前日期回放、不会调用 AI。')),
         h(Field, {
-          label: '新分类名（用 > 分层，例如 工作 > 开发）',
-          control: h('input', { className: 'dsh-h-input', value: name, placeholder: '工作 > 开发', onChange: (e) => setName(e.target.value) }),
+          label: tr('新分类名（用 > 分层，例如 工作 > 开发）'),
+          control: h('input', { className: 'dsh-h-input', value: name, placeholder: tr('工作 > 开发'), onChange: (e) => setName(e.target.value) }),
         }),
         h(Field, {
-          label: '匹配正则（忽略大小写，匹配应用名或标题）',
+          label: tr('匹配正则（忽略大小写，匹配应用名或标题）'),
           control: h('input', { className: 'dsh-h-input dsh-h-mono-input', value: regex, spellCheck: false, onChange: (e) => setRegex(e.target.value) }),
         }),
         preview ? h('div', { className: 'dsh-h-empty' },
-          h('div', { style: { fontWeight: 600 } }, '试算结果（未保存）'),
-          h('div', { className: 'dsh-h-faint' }, '未分类：' + fmtDur(preview.before.uncategorizedMs) + ' → ' + fmtDur(preview.after.uncategorizedMs)
+          h('div', { style: { fontWeight: 600 } }, tr('试算结果（未保存）')),
+          h('div', { className: 'dsh-h-faint' }, tr('未分类：') + fmtDur(preview.before.uncategorizedMs) + ' → ' + fmtDur(preview.after.uncategorizedMs)
             + (preview.diff && preview.diff.uncategorizedDeltaMs < 0 ? '（-' + fmtDur(-preview.diff.uncategorizedDeltaMs) + '）' : '')),
           ...(preview.diff && Array.isArray(preview.diff.changes) ? preview.diff.changes.slice(0, 5) : []).map((ch) => h('div', {
             key: 'wbch-' + ch.name, className: 'dsh-h-wrap', style: { fontSize: 11.5 },
@@ -1508,10 +2055,10 @@ window.__ModuleLoader__.load({
         error ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, error) : null,
         hint ? h('div', { className: 'dsh-h-faint' }, hint) : null,
         h('div', { className: 'dsh-h-actions' },
-          h(Button, { variant: 'quiet', onClick: handlePreview, disabled: busy || !selectedApp }, busy ? '试算中…' : '试算效果'),
-          h(Button, { variant: 'quiet', onClick: handleAddRule, disabled: busy || !selectedApp }, '加入规则草稿'),
+          h(Button, { variant: 'quiet', onClick: handlePreview, disabled: busy || !selectedApp }, busy ? tr('试算中…') : tr('试算效果')),
+          h(Button, { variant: 'quiet', onClick: handleAddRule, disabled: busy || !selectedApp }, tr('加入规则草稿')),
         ),
-        h('div', { className: 'dsh-h-faint' }, '加入草稿后仍需点下方「保存设置」；保存时校验正则，无效规则会被拒绝。'),
+        h('div', { className: 'dsh-h-faint' }, tr('加入草稿后仍需点下方「保存设置」；保存时校验正则，无效规则会被拒绝。')),
       )
     }
 
@@ -1524,23 +2071,23 @@ window.__ModuleLoader__.load({
       const due = Math.max(0, Number(props.dueCount) || 0)
       const items = Array.isArray(exp.items) ? exp.items : []
       if (tried + skipped === 0 && due === 0) return null
-      const label = '已反馈 ' + (tried + skipped) + ' 次：试了 ' + tried + ' 次，没试 ' + skipped + ' 次' + (due > 0 ? '，待反馈 ' + due + ' 条' : '')
+      const label = tr('已反馈 ') + (tried + skipped) + tr(' 次：试了 ') + tried + tr(' 次，没试 ') + skipped + tr(' 次') + (due > 0 ? tr('，待反馈 ') + due + tr(' 条') : '')
       return h('div', { className: 'dsh-h-empty' },
         h('div', { className: 'dsh-h-exp-head' },
-          h('span', { style: { fontWeight: 600 } }, '小实验反馈'),
-          h('span', { className: 'dsh-h-faint' }, '● 试了 ' + tried + ' · ○ 没试 ' + skipped + (due > 0 ? ' · 待反馈 ' + due : '')),
+          h('span', { style: { fontWeight: 600 } }, tr('小实验反馈')),
+          h('span', { className: 'dsh-h-faint' }, tr('● 试了 ') + tried + tr(' · ○ 没试 ') + skipped + (due > 0 ? tr(' · 待反馈 ') + due : '')),
         ),
         h('div', { className: 'dsh-h-exp-dots', role: 'img', 'aria-label': label },
           items.map((it, i) => h('span', {
             key: 'exp-dot-' + (it.id || i), tabIndex: 0, className: 'dsh-h-exp-dot', 'data-result': it.result,
-            title: it.date + ' · ' + (it.result === 'tried' ? '试了' : '没试') + '：' + it.text,
-            'aria-label': it.date + ' ' + (it.result === 'tried' ? '试了' : '没试') + '：' + it.text,
+            title: it.date + ' · ' + (it.result === 'tried' ? tr('试了') : tr('没试')) + '：' + it.text,
+            'aria-label': it.date + ' ' + (it.result === 'tried' ? tr('试了') : tr('没试')) + '：' + it.text,
           })),
-          (tried + skipped) > items.length ? h('span', { className: 'dsh-h-faint' }, '点阵仅画出最近 ' + items.length + ' 条') : null,
+          (tried + skipped) > items.length ? h('span', { className: 'dsh-h-faint' }, tr('点阵仅画出最近 ') + items.length + tr(' 条')) : null,
         ),
         items.length > 0 ? h('div', { className: 'dsh-h-exp-list' }, items.slice(0, 5).map((it, i) => h('div', { key: 'exp-line-' + i, className: 'dsh-h-wrap', style: { fontSize: 12, lineHeight: 1.55 } },
-          '· ' + String(it.date || '').slice(5) + ' · ' + (it.result === 'tried' ? '试了' : '没试') + '：' + it.text))) : null,
-        h('div', { className: 'dsh-h-viz-foot' }, '已反馈按当前窗口统计（试了/没试各计一次）；待反馈来自概览的到期小实验；点阵只画最近条目。'),
+          '· ' + String(it.date || '').slice(5) + ' · ' + (it.result === 'tried' ? tr('试了') : tr('没试')) + '：' + it.text))) : null,
+        h('div', { className: 'dsh-h-viz-foot' }, tr('已反馈按当前窗口统计（试了/没试各计一次）；待反馈来自概览的到期小实验；点阵只画最近条目。')),
       )
     }
 
@@ -1551,13 +2098,13 @@ window.__ModuleLoader__.load({
       const weeks = rated.slice(-8)
       return h('div', { className: 'dsh-h-empty' },
         h('div', { className: 'dsh-h-exp-head' },
-          h('span', { style: { fontWeight: 600 } }, '每周自评走势（自述 · 主观）'),
-          h('span', { className: 'dsh-h-faint' }, '● 精力  ◆ 满意度'),
+          h('span', { style: { fontWeight: 600 } }, tr('每周自评走势（自述 · 主观）')),
+          h('span', { className: 'dsh-h-faint' }, tr('● 精力  ◆ 满意度')),
         ),
-        h('div', { className: 'dsh-h-selfchart', role: 'img', 'aria-label': '每周精力与满意度自评 1 到 5 分' }, weeks.map((r) => h('div', {
+        h('div', { className: 'dsh-h-selfchart', role: 'img', 'aria-label': tr('每周精力与满意度自评 1 到 5 分') }, weeks.map((r) => h('div', {
           key: 'self-' + r.weekStart, className: 'dsh-h-self-col', tabIndex: 0,
-          title: '周起 ' + r.weekStart + ' · 精力 ' + (r.energy != null ? r.energy + '/5' : '未评分') + ' · 满意度 ' + (r.satisfaction != null ? r.satisfaction + '/5' : '未评分'),
-          'aria-label': '周起 ' + r.weekStart + '：精力 ' + (r.energy != null ? r.energy + ' 分' : '未评分') + '，满意度 ' + (r.satisfaction != null ? r.satisfaction + ' 分' : '未评分'),
+          title: tr('周起 ') + r.weekStart + tr(' · 精力 ') + (r.energy != null ? r.energy + '/5' : tr('未评分')) + tr(' · 满意度 ') + (r.satisfaction != null ? r.satisfaction + '/5' : tr('未评分')),
+          'aria-label': tr('周起 ') + r.weekStart + tr('：精力 ') + (r.energy != null ? r.energy + tr(' 分') : tr('未评分')) + tr('，满意度 ') + (r.satisfaction != null ? r.satisfaction + tr(' 分') : tr('未评分')),
         },
           h('div', { className: 'dsh-h-self-bars' },
             r.energy != null ? h('span', { className: 'dsh-h-self-bar is-energy', style: { height: (Math.max(0, Math.min(5, Number(r.energy))) / 5 * 100) + '%' } }) : null,
@@ -1566,7 +2113,7 @@ window.__ModuleLoader__.load({
           h('span', { className: 'dsh-h-self-week' }, String(r.weekStart || '').slice(5)),
           h('span', { className: 'dsh-h-self-nums' }, (r.energy != null ? r.energy : '—') + ' / ' + (r.satisfaction != null ? r.satisfaction : '—')),
         ))),
-        h('div', { className: 'dsh-h-viz-foot' }, '1–5 主观自评，按周一起始周；空白表示未评分；只用于与客观数据对照，不代表行为事实或心理诊断。'),
+        h('div', { className: 'dsh-h-viz-foot' }, tr('1–5 主观自评，按周一起始周；空白表示未评分；只用于与客观数据对照，不代表行为事实或心理诊断。')),
       )
     }
 
@@ -1577,13 +2124,13 @@ window.__ModuleLoader__.load({
       if (!matrix || hourlyDays < 2) return null
       const flat = matrix.flatMap((row) => (Array.isArray(row) ? row : []))
       const max = Math.max(1, ...flat.map((v) => vizNum(v)))
-      const days = ['一', '二', '三', '四', '五', '六', '日']
+      const days = [tr('一'), tr('二'), tr('三'), tr('四'), tr('五'), tr('六'), tr('日')]
       const level = (v) => { const n = vizNum(v); if (n <= 0) return 0; return Math.min(4, Math.max(1, Math.ceil((n / max) * 4))) }
-      const desc = '星期 × 小时活跃热力格，来自 ' + hourlyDays + ' 天小时明细；共 ' + flat.filter((v) => vizNum(v) > 0).length + ' 个有活动的格子'
+      const desc = tr('星期 × 小时活跃热力格，来自 ') + hourlyDays + tr(' 天小时明细；共 ') + flat.filter((v) => vizNum(v) > 0).length + tr(' 个有活动的格子')
       return h('div', { className: 'dsh-h-empty' },
         h('div', { className: 'dsh-h-exp-head' },
-          h('span', { style: { fontWeight: 600 } }, '星期 × 小时热力格'),
-          h('span', { className: 'dsh-h-faint' }, '来自 ' + hourlyDays + ' 天小时明细 · 行一至日、列 00–23'),
+          h('span', { style: { fontWeight: 600 } }, tr('星期 × 小时热力格')),
+          h('span', { className: 'dsh-h-faint' }, tr('来自 ') + hourlyDays + tr(' 天小时明细 · 行一至日、列 00–23')),
         ),
         h('div', { className: 'dsh-h-heat', role: 'img', 'aria-label': desc }, matrix.map((row, ri) => h('div', { key: 'heat-row-' + ri, className: 'dsh-h-heat-row' },
           h('span', { className: 'dsh-h-heat-day' }, days[ri]),
@@ -1591,12 +2138,12 @@ window.__ModuleLoader__.load({
             const v = Array.isArray(row) ? row[hh] : 0
             return h('span', {
               key: 'heat-cell-' + ri + '-' + hh, className: 'dsh-h-heat-cell lvl-' + level(v),
-              title: '周' + days[ri] + ' ' + String(hh).padStart(2, '0') + ':00–' + String(hh + 1).padStart(2, '0') + ':00 · 累计活跃 ' + fmtDur(v),
+              title: tr('周') + days[ri] + ' ' + String(hh).padStart(2, '0') + ':00–' + String(hh + 1).padStart(2, '0') + tr(':00 · 累计活跃 ') + fmtDur(v),
             })
           })),
         ))),
         h('div', { className: 'dsh-h-heat-axis', 'aria-hidden': 'true' }, h('span', { className: 'dsh-h-heat-day' }), h('div', { className: 'dsh-h-heat-ticks' }, ['00', '06', '12', '18', '23'].map((t) => h('span', { key: 'ht-' + t }, t)))),
-        h('div', { className: 'dsh-h-viz-foot' }, '颜色越深表示该星期该小时累计活跃越长（按本窗口最大格归一化，单色相 5 档）；仅本地小时明细，来自 ' + hourlyDays + ' 天。'),
+        h('div', { className: 'dsh-h-viz-foot' }, tr('颜色越深表示该星期该小时累计活跃越长（按本窗口最大格归一化，单色相 5 档）；仅本地小时明细，来自 ') + hourlyDays + tr(' 天。')),
       )
     }
 
@@ -1644,45 +2191,45 @@ window.__ModuleLoader__.load({
         })
       }
       return h('div', { className: 'dsh-h-empty' },
-        h('div', { className: 'dsh-h-faint' }, '自我校准 · 个人目标与每周自评（本地 · 用户自述）'),
-        h('div', { className: 'dsh-h-faint', style: { fontSize: 11.5 } }, '目标与自评是主观自述，只用于和上面的客观数据对照；不会改动采集、统计或提醒。'),
+        h('div', { className: 'dsh-h-faint' }, tr('自我校准 · 个人目标与每周自评（本地 · 用户自述）')),
+        h('div', { className: 'dsh-h-faint', style: { fontSize: 11.5 } }, tr('目标与自评是主观自述，只用于和上面的客观数据对照；不会改动采集、统计或提醒。')),
         h('div', { style: { display: 'flex', flexDirection: 'column', gap: 5 } }, goals.length === 0
-          ? h('div', { className: 'dsh-h-faint', style: { fontSize: 11.5 } }, '还没有目标。加一个你想在近期验证或推进的方向。')
+          ? h('div', { className: 'dsh-h-faint', style: { fontSize: 11.5 } }, tr('还没有目标。加一个你想在近期验证或推进的方向。'))
           : goals.map((g) => h('div', { key: g.id, className: 'dsh-h-goal-row' },
               h('span', { className: 'dsh-h-goal-text' + (g.status === 'done' ? ' is-done' : '') }, (g.status === 'done' ? '✓ ' : '○ ') + g.text),
               confirmDeleteId === g.id
                 ? h(React.Fragment, null,
-                    h('span', { className: 'dsh-h-goal-confirm' }, '删除？'),
-                    h(Button, { variant: 'quiet', onClick: () => removeGoal(g), disabled: Boolean(busy) }, '确认'),
-                    h(Button, { variant: 'quiet', onClick: () => setConfirmDeleteId(''), disabled: Boolean(busy) }, '取消'),
+                    h('span', { className: 'dsh-h-goal-confirm' }, tr('删除？')),
+                    h(Button, { variant: 'quiet', onClick: () => removeGoal(g), disabled: Boolean(busy) }, tr('确认')),
+                    h(Button, { variant: 'quiet', onClick: () => setConfirmDeleteId(''), disabled: Boolean(busy) }, tr('取消')),
                   )
                 : h(React.Fragment, null,
-                    h(Button, { variant: 'quiet', onClick: () => toggleGoal(g), disabled: Boolean(busy) }, g.status === 'done' ? '恢复' : '完成'),
-                    h(Button, { variant: 'quiet', onClick: () => setConfirmDeleteId(g.id), disabled: Boolean(busy) }, '删除'),
+                    h(Button, { variant: 'quiet', onClick: () => toggleGoal(g), disabled: Boolean(busy) }, g.status === 'done' ? tr('恢复') : tr('完成')),
+                    h(Button, { variant: 'quiet', onClick: () => setConfirmDeleteId(g.id), disabled: Boolean(busy) }, tr('删除')),
                   ),
             ))),
         h('div', { className: 'dsh-h-actions' },
-          h('input', { className: 'dsh-h-input', style: { flex: '1 1 160px', minWidth: 0 }, placeholder: '加一个目标（最多 10 条，200 字）', 'aria-label': '新目标', maxLength: 200, value: goalText, onChange: (e) => setGoalText(e.target.value), onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); addGoal() } } }),
-          h(Button, { variant: 'quiet', onClick: addGoal, disabled: Boolean(busy) || !goalText.trim() }, busy === 'goal' ? '添加中…' : '添加目标'),
+          h('input', { className: 'dsh-h-input', style: { flex: '1 1 160px', minWidth: 0 }, placeholder: tr('加一个目标（最多 10 条，200 字）'), 'aria-label': tr('新目标'), maxLength: 200, value: goalText, onChange: (e) => setGoalText(e.target.value), onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); addGoal() } } }),
+          h(Button, { variant: 'quiet', onClick: addGoal, disabled: Boolean(busy) || !goalText.trim() }, busy === 'goal' ? tr('添加中…') : tr('添加目标')),
         ),
-        h('div', { className: 'dsh-h-faint', style: { marginTop: 4 } }, '本周自评（周一为周起点，按选中日期所在周）' + (Array.isArray(portrait.selfReviews) && portrait.selfReviews.length > 1 ? ' · 区间内已保存 ' + portrait.selfReviews.length + ' 周' : '')),
+        h('div', { className: 'dsh-h-faint', style: { marginTop: 4 } }, tr('本周自评（周一为周起点，按选中日期所在周）') + (Array.isArray(portrait.selfReviews) && portrait.selfReviews.length > 1 ? tr(' · 区间内已保存 ') + portrait.selfReviews.length + tr(' 周') : '')),
         h('div', { className: 'dsh-h-actions' },
-          h('label', { style: { display: 'flex', alignItems: 'center', gap: 5, fontSize: 12 } }, '精力 ',
-            h('select', { className: 'dsh-h-select', style: { width: 'auto', minWidth: 80 }, value: energy, 'aria-label': '精力自评', onChange: (e) => setEnergy(e.target.value) },
-              h('option', { value: '' }, '未评分'), [1, 2, 3, 4, 5].map((v) => h('option', { key: 'en-' + v, value: String(v) }, v + ' / 5'))),
+          h('label', { style: { display: 'flex', alignItems: 'center', gap: 5, fontSize: 12 } }, tr('精力 '),
+            h('select', { className: 'dsh-h-select', style: { width: 'auto', minWidth: 80 }, value: energy, 'aria-label': tr('精力自评'), onChange: (e) => setEnergy(e.target.value) },
+              h('option', { value: '' }, tr('未评分')), [1, 2, 3, 4, 5].map((v) => h('option', { key: 'en-' + v, value: String(v) }, v + ' / 5'))),
           ),
-          h('label', { style: { display: 'flex', alignItems: 'center', gap: 5, fontSize: 12 } }, '满意度 ',
-            h('select', { className: 'dsh-h-select', style: { width: 'auto', minWidth: 80 }, value: satisfaction, 'aria-label': '满意度自评', onChange: (e) => setSatisfaction(e.target.value) },
-              h('option', { value: '' }, '未评分'), [1, 2, 3, 4, 5].map((v) => h('option', { key: 'sa-' + v, value: String(v) }, v + ' / 5'))),
+          h('label', { style: { display: 'flex', alignItems: 'center', gap: 5, fontSize: 12 } }, tr('满意度 '),
+            h('select', { className: 'dsh-h-select', style: { width: 'auto', minWidth: 80 }, value: satisfaction, 'aria-label': tr('满意度自评'), onChange: (e) => setSatisfaction(e.target.value) },
+              h('option', { value: '' }, tr('未评分')), [1, 2, 3, 4, 5].map((v) => h('option', { key: 'sa-' + v, value: String(v) }, v + ' / 5'))),
           ),
         ),
-        h('textarea', { className: 'dsh-h-textarea', rows: 2, value: note, maxLength: 500, placeholder: '一句复盘：这周什么让你更有精力？什么最消耗你？（可选，最多 500 字）', 'aria-label': '本周复盘', onChange: (e) => setNote(e.target.value) }),
+        h('textarea', { className: 'dsh-h-textarea', rows: 2, value: note, maxLength: 500, placeholder: tr('一句复盘：这周什么让你更有精力？什么最消耗你？（可选，最多 500 字）'), 'aria-label': tr('本周复盘'), onChange: (e) => setNote(e.target.value) }),
         h('div', { className: 'dsh-h-actions' },
-          h(Button, { variant: 'quiet', onClick: saveReview, disabled: Boolean(busy) }, busy === 'review' ? '保存中…' : '保存自评'),
-          portrait.selfReview ? h('span', { className: 'dsh-h-faint', style: { fontSize: 11 } }, '上次更新 ' + fmtDateTime(portrait.selfReview.updatedAt)) : h('span', { className: 'dsh-h-faint', style: { fontSize: 11 } }, '尚未自评（可选）'),
+          h(Button, { variant: 'quiet', onClick: saveReview, disabled: Boolean(busy) }, busy === 'review' ? tr('保存中…') : tr('保存自评')),
+          portrait.selfReview ? h('span', { className: 'dsh-h-faint', style: { fontSize: 11 } }, tr('上次更新 ') + fmtDateTime(portrait.selfReview.updatedAt)) : h('span', { className: 'dsh-h-faint', style: { fontSize: 11 } }, tr('尚未自评（可选）')),
         ),
-        error ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, '自评/目标保存失败：' + error) : null,
-        h('div', { className: 'dsh-h-faint', style: { fontSize: 11 } }, '精力/满意度是 1–5 的主观自评；AI 画像叙述只会把目标和自评当作「用户自述」引用，不会当作行为事实或心理诊断。'),
+        error ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, tr('自评/目标保存失败：') + error) : null,
+        h('div', { className: 'dsh-h-faint', style: { fontSize: 11 } }, tr('精力/满意度是 1–5 的主观自评；AI 画像叙述只会把目标和自评当作「用户自述」引用，不会当作行为事实或心理诊断。')),
       )
     }
 
@@ -1702,12 +2249,12 @@ window.__ModuleLoader__.load({
         // Keep the same (date, mode) portrait while refreshing after a goal/self-review action so
         // CalibrationCard stays mounted and unsaved input in other fields is not discarded.
         setPortrait((prev) => (prev && prev.window === mode && prev.endDate === data.date ? prev : null))
-        request('/portrait?end=' + encodeURIComponent(data.date) + '&window=' + encodeURIComponent(mode))
+        request('/portrait?end=' + encodeURIComponent(data.date) + '&window=' + encodeURIComponent(mode) + '&lang=' + encodeURIComponent(I18N.lang))
           .then((res) => { if (alive) setPortrait(res) })
           .catch((e) => { if (alive) setError(String((e && e.message) || e)) })
           .finally(() => { if (alive) setBusy(false) })
         return () => { alive = false }
-      }, [data.date, mode, refreshKey, props.settingsRev])
+      }, [data.date, mode, refreshKey, props.settingsRev, I18N.lang])
       async function handleNarrative() {
         if (narrativeBusy) return
         setNarrativeBusy(true); setNarrativeError('')
@@ -1720,43 +2267,27 @@ window.__ModuleLoader__.load({
           setNarrativeBusy(false)
         }
       }
-      function portraitRows(items, kind) {
-        const rows = Array.isArray(items) ? items : []
-        if (rows.length === 0) return h('div', { className: 'dsh-h-faint', style: { fontSize: 11.5 } }, '暂无明细')
-        return h('div', { style: { display: 'flex', flexDirection: 'column', gap: 5 } }, rows.map((it, i) => {
-          const name = kind === 'category' ? it.name + (it.private ? ' · 私有（不进 AI）' : '')
-            : kind === 'project' ? it.name + (it.unassigned ? '（可配置规则）' : '') : it.app
-          const pct = Math.max(0, Math.min(100, Math.round((Number(it.share) || 0) * 100)))
-          return h('div', { key: 'pt-' + kind + '-' + i, className: 'dsh-h-portrait-row' },
-            h('div', { className: 'dsh-h-portrait-head' },
-              h('span', { className: 'dsh-h-portrait-name', title: name }, name),
-              h('span', { className: 'dsh-h-portrait-val' }, pct + '% · ' + fmtDur(it.activeMs)),
-            ),
-            h('div', { className: 'dsh-h-portrait-bar' }, h('div', { className: 'dsh-h-portrait-bar-fill', style: { width: Math.max(2, pct) + '%' } })),
-          )
-        }))
-      }
-      return h(Section, { title: '自我画像', meta: '本机 · 只读每日快照 · 不调用 AI' },
+      return h(Section, { title: tr('自我画像'), meta: tr('本机 · 只读每日快照 · 不调用 AI') },
         h('div', { className: 'dsh-h-actions' },
-          h(Button, { variant: mode === 'week' ? 'primary' : 'quiet', onClick: () => setMode('week'), style: { padding: '2px 8px', fontSize: 11.5 } }, '近 7 天'),
-          h(Button, { variant: mode === 'month' ? 'primary' : 'quiet', onClick: () => setMode('month'), style: { padding: '2px 8px', fontSize: 11.5 } }, '近 4 周'),
-          h('span', { className: 'dsh-h-faint', style: { fontSize: 11.5 } }, '行为观察，不是效率或人格评分'),
+          h(Button, { variant: mode === 'week' ? 'primary' : 'quiet', onClick: () => setMode('week'), style: { padding: '2px 8px', fontSize: 11.5 } }, tr('近 7 天')),
+          h(Button, { variant: mode === 'month' ? 'primary' : 'quiet', onClick: () => setMode('month'), style: { padding: '2px 8px', fontSize: 11.5 } }, tr('近 4 周')),
+          h('span', { className: 'dsh-h-faint', style: { fontSize: 11.5 } }, tr('行为观察，不是效率或人格评分')),
         ),
-        busy && !portrait ? h('div', { className: 'dsh-h-empty dsh-h-skeleton', 'aria-busy': 'true', 'aria-label': '正在汇总画像' },
+        busy && !portrait ? h('div', { className: 'dsh-h-empty dsh-h-skeleton', 'aria-busy': 'true', 'aria-label': tr('正在汇总画像') },
           h('div', { className: 'dsh-h-skel-line w60' }), h('div', { className: 'dsh-h-skel-block' }), h('div', { className: 'dsh-h-skel-block short' }),
         ) : null,
-        error ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, '画像加载失败：' + error) : null,
+        error ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, tr('画像加载失败：') + error) : null,
         portrait ? h('div', { className: 'dsh-h-portrait', 'data-window': portrait.window },
           h('div', { className: 'dsh-h-empty' },
-            h('div', { style: { fontWeight: 600 } }, portrait.windowLabel + ' · ' + portrait.startDate + ' → ' + portrait.endDate),
-            h('div', { className: 'dsh-h-faint' }, '覆盖 ' + portrait.coverage.daysWithData + '/' + portrait.coverage.windowDays + ' 天有记录'
-              + (portrait.coverage.daysWithData > 0 && portrait.coverage.partial ? '（覆盖不足，以下只代表有记录的天）' : '')),
+            h('div', { style: { fontWeight: 600 } }, tr(portrait.windowLabel) + ' · ' + portrait.startDate + ' → ' + portrait.endDate),
+            h('div', { className: 'dsh-h-faint' }, tr('覆盖 ') + portrait.coverage.daysWithData + '/' + portrait.coverage.windowDays + tr(' 天有记录')
+              + (portrait.coverage.daysWithData > 0 && portrait.coverage.partial ? tr('（覆盖不足，以下只代表有记录的天）') : '')),
             portrait.coverage.daysWithData > 0 ? h('div', { className: 'dsh-h-trend-summary' },
-              h('span', { className: 'dsh-h-trend-total' }, '日均活跃 ' + fmtDur(portrait.totals.avgActiveMs)),
-              h('span', { className: 'dsh-h-faint' }, '日均切换 ' + portrait.totals.avgSwitches + ' 次'),
-              h('span', { className: 'dsh-h-faint' }, '专注块中位 ' + fmtDur(portrait.focus.medianDailyFocusMs)),
-              h('span', { className: 'dsh-h-faint' }, '单日最长 ' + fmtDur(portrait.focus.longestFocusMs)),
-              h('span', { className: 'dsh-h-faint' }, '每小时切换 ' + portrait.focus.switchesPerHour + ' 次'),
+              h('span', { className: 'dsh-h-trend-total' }, tr('日均活跃 ') + fmtDur(portrait.totals.avgActiveMs)),
+              h('span', { className: 'dsh-h-faint' }, tr('日均切换 ') + portrait.totals.avgSwitches + tr(' 次')),
+              h('span', { className: 'dsh-h-faint' }, tr('专注块中位 ') + fmtDur(portrait.focus.medianDailyFocusMs)),
+              h('span', { className: 'dsh-h-faint' }, tr('单日最长 ') + fmtDur(portrait.focus.longestFocusMs)),
+              h('span', { className: 'dsh-h-faint' }, tr('每小时切换 ') + portrait.focus.switchesPerHour + tr(' 次')),
             ) : null,
             portrait.observations && portrait.observations.length ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4, marginTop: 2 } },
               portrait.observations.map((s, i) => h('div', { key: 'pobs-' + i, className: 'dsh-h-wrap', style: { fontSize: 12.5, lineHeight: 1.55 } }, '· ' + s)),
@@ -1766,40 +2297,40 @@ window.__ModuleLoader__.load({
             h(RhythmChart, {
               mode: 'window', hours: portrait.rhythm.hourlyActiveMs, hourlyDays: portrait.rhythm.hourlyDays,
               daysWithData: portrait.coverage.daysWithData, lateNightDays: portrait.rhythm.lateNightDays,
-              title: (portrait.windowLabel || '窗口') + '节律 · 24 小时',
-              meta: portrait.rhythm.peakHours && portrait.rhythm.peakHours.length ? '峰值 ' + portrait.rhythm.peakHours.map((p) => p.label).join('、') : '暂无峰值',
-              footnote: portrait.rhythm.firstActiveHour !== null ? '活跃跨度 ' + String(portrait.rhythm.firstActiveHour).padStart(2, '0') + ':00–' + String(portrait.rhythm.lastActiveHour).padStart(2, '0') + ':59 · 小时合计 ' + fmtDur(portrait.totals.activeMs) : null,
+              title: (tr(portrait.windowLabel) || tr('窗口')) + tr('节律 · 24 小时'),
+              meta: portrait.rhythm.peakHours && portrait.rhythm.peakHours.length ? tr('峰值 ') + portrait.rhythm.peakHours.map((p) => p.label).join('、') : tr('暂无峰值'),
+              footnote: portrait.rhythm.firstActiveHour !== null ? tr('活跃跨度 ') + String(portrait.rhythm.firstActiveHour).padStart(2, '0') + ':00–' + String(portrait.rhythm.lastActiveHour).padStart(2, '0') + tr(':59 · 小时合计 ') + fmtDur(portrait.totals.activeMs) : null,
             }),
           ) : null,
           h(WeekHeatmap, { portrait }),
           (portrait.coverage.daysWithData > 0 && ((portrait.categories && portrait.categories.length) || (portrait.apps && portrait.apps.length) || (portrait.projects && portrait.projects.length))) ? h('div', { className: 'dsh-h-empty' },
-            h('div', { className: 'dsh-h-segmented', role: 'tablist', 'aria-label': '画像结构维度' },
-              [['category', '分类'], ['app', '应用'], ['project', '项目']].map(([key, label]) => h('button', {
+            h('div', { className: 'dsh-h-segmented', role: 'tablist', 'aria-label': tr('画像结构维度') },
+              [['category', tr('分类')], ['app', tr('应用')], ['project', tr('项目')]].map(([key, label]) => h('button', {
                 key: 'pdist-' + key, type: 'button', role: 'tab', 'aria-selected': distTab === key ? 'true' : 'false',
                 className: 'dsh-h-seg-btn' + (distTab === key ? ' is-active' : ''), onClick: () => setDistTab(key),
               }, label))),
             (() => {
               const items = distTab === 'app' ? (portrait.apps || []) : distTab === 'project' ? (portrait.projects || []) : (portrait.categories || [])
               const total = items.reduce((s, it) => s + vizNum(it && it.activeMs), 0)
-              return h(RankBars, { kind: distTab, items, totalMs: total, emptyText: '暂无明细', ariaLabel: '画像结构排行' })
+              return h(RankBars, { kind: distTab, items, totalMs: total, emptyText: tr('暂无明细'), ariaLabel: tr('画像结构排行') })
             })(),
-            h('div', { className: 'dsh-h-viz-foot' }, '近 ' + (portrait.windowDays || 0) + ' 天快照已列条目的合计为分母（非全部活跃）；私有分类不进 AI；未归属项目可在设置「项目规则」补充。'),
+            h('div', { className: 'dsh-h-viz-foot' }, tr('近 ') + (portrait.windowDays || 0) + tr(' 天快照已列条目的合计为分母（非全部活跃）；私有分类不进 AI；未归属项目可在设置「项目规则」补充。')),
           ) : null,
           h(ExperimentDots, { experiments: portrait.experiments, dueCount: (data.experiments && Array.isArray(data.experiments.due) ? data.experiments.due.length : 0) }),
           h(CalibrationCard, { date: data.date, portrait, onRefresh: () => setRefreshKey((k) => k + 1) }),
           h(SelfReviewChart, { reviews: portrait.selfReviews || [] }),
           h('div', { className: 'dsh-h-empty' },
-            h('div', { className: 'dsh-h-faint' }, 'AI 画像叙述（可选 · 默认不调用）'),
+            h('div', { className: 'dsh-h-faint' }, tr('AI 画像叙述（可选 · 默认不调用）')),
             portrait.narrative && portrait.narrative.text ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
-              h('div', { className: 'dsh-h-faint', style: { fontSize: 11 } }, '生成于 ' + fmtDateTime(portrait.narrative.generatedAt) + (portrait.narrative.model ? ' · ' + portrait.narrative.model : '') + ' · AI 只看到经过隐私过滤的汇总'),
+              h('div', { className: 'dsh-h-faint', style: { fontSize: 11 } }, tr('生成于 ') + fmtDateTime(portrait.narrative.generatedAt) + (portrait.narrative.model ? ' · ' + portrait.narrative.model : '') + tr(' · AI 只看到经过隐私过滤的汇总')),
               h('div', { className: 'dsh-h-wrap', style: { whiteSpace: 'pre-wrap', fontSize: 12.5, lineHeight: 1.6 } }, portrait.narrative.text),
-            ) : h('div', { className: 'dsh-h-faint', style: { fontSize: 11.5 } }, '尚未生成。AI 只会看到经过隐私过滤的 AI 可见汇总（无标题、无私有分类样本时间），不会看到原始记录；没有可用模型时生成会报错，不会静默失败。'),
-            narrativeError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, 'AI 叙述失败：' + narrativeError) : null,
+            ) : h('div', { className: 'dsh-h-faint', style: { fontSize: 11.5 } }, tr('尚未生成。AI 只会看到经过隐私过滤的 AI 可见汇总（无标题、无私有分类样本时间），不会看到原始记录；没有可用模型时生成会报错，不会静默失败。')),
+            narrativeError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, tr('AI 叙述失败：') + narrativeError) : null,
             h('div', { className: 'dsh-h-actions' },
-              h(Button, { variant: 'quiet', onClick: handleNarrative, disabled: narrativeBusy || portrait.coverage.daysWithData === 0 }, narrativeBusy ? '生成中…' : (portrait.narrative && portrait.narrative.text ? '重新生成 AI 画像叙述' : '生成 AI 画像叙述')),
+              h(Button, { variant: 'quiet', onClick: handleNarrative, disabled: narrativeBusy || portrait.coverage.daysWithData === 0 }, narrativeBusy ? tr('生成中…') : (portrait.narrative && portrait.narrative.text ? tr('重新生成 AI 画像叙述') : tr('生成 AI 画像叙述'))),
             ),
           ),
-          h('div', { className: 'dsh-h-faint', style: { fontSize: 11 } }, '画像只在本机由每日快照汇总（近 4 周需要快照积累；覆盖不足时只呈现有记录的天）；不含标题、不调用 AI、不做人格/效率评分；AI 可见画像会另用经过隐私过滤的汇总。'),
+          h('div', { className: 'dsh-h-faint', style: { fontSize: 11 } }, tr('画像只在本机由每日快照汇总（近 4 周需要快照积累；覆盖不足时只呈现有记录的天）；不含标题、不调用 AI、不做人格/效率评分；AI 可见画像会另用经过隐私过滤的汇总。')),
         ) : null,
       )
     }
@@ -1829,111 +2360,111 @@ window.__ModuleLoader__.load({
       const rs = data.reminderState || {}
       const mutedUntil = draft ? (Number(draft.reminderMutedUntil) || 0) : 0
       const mutedNow = mutedUntil > Date.now()
-      const lastKindLabels = { work: '连续使用提醒', night: '夜间收工提醒', test: '测试提醒', report: '日报完成通知' }
-      const lastKindLabel = lastKindLabels[rs.lastKind] || (rs.lastKind ? String(rs.lastKind) : '提醒')
+      const lastKindLabels = { work: tr('连续使用提醒'), night: tr('夜间收工提醒'), test: tr('测试提醒'), report: tr('日报完成通知') }
+      const lastKindLabel = lastKindLabels[rs.lastKind] || (rs.lastKind ? String(rs.lastKind) : tr('提醒'))
       const lastStateText = rs.lastAttemptAt
-        ? '最近一次提醒：' + lastKindLabel + ' · ' + fmtDateTime(rs.lastAttemptAt) + (rs.lastError ? '（发送失败：' + rs.lastError + '）' : '')
-        : '还没有发送过提醒'
+        ? tr('最近一次提醒：') + lastKindLabel + ' · ' + fmtDateTime(rs.lastAttemptAt) + (rs.lastError ? tr('（发送失败：') + rs.lastError + '）' : '')
+        : tr('还没有发送过提醒')
       const collectorAlive = Boolean(data.collector && data.collector.alive) && data.settings.enabled !== false
       const pauseUntilValue = draft ? (Number(draft.pauseUntil) || 0) : 0
       const pauseNow = pauseUntilValue > (Number(data.now) || Date.now())
       const storage = data.storage || {}
       const [confirmClear, setConfirmClear] = useState('')
-      const countJson = (text) => { try { const arr = JSON.parse(String(text || '[]')); return Array.isArray(arr) ? arr.length + ' 条' : '无效 JSON' } catch (e) { return 'JSON 有误' } }
+      const countJson = (text) => { try { const arr = JSON.parse(String(text || '[]')); return Array.isArray(arr) ? arr.length + tr(' 条') : tr('无效 JSON') } catch (e) { return tr('JSON 有误') } }
       const groupSummaries = {
-        collection: (draft ? (draft.enabled ? (pauseNow ? '临时暂停至 ' + fmtDateTime(pauseUntilValue) : '采集中') : '采集已暂停') : '读取中') + (draft ? ' · 自动日报 ' + (draft.autoAnalyze ? draft.analysisTime : '关') : ''),
-        ai: draft ? '标题：' + (draft.aiTitleMode === 'none' ? '不发送' : '脱敏') + ' · 未分类不进：' + (draft.aiExcludeUncategorized ? '开' : '关') + ' · 助手：' + (draft.agentToolsEnabled ? '开' : '关') : '',
-        reminders: draft ? '夜间 ' + (draft.nightReminderEnabled ? '开' : '关') + ' · 连续使用 ' + (draft.workBreakReminderEnabled ? '开' : '关') + ' · ' + (mutedNow ? '静音中' : '未静音') : '',
-        rules: draft ? '分类 ' + countJson(draft.categoriesText) + ' · 项目 ' + countJson(draft.projectRulesText) : '',
-        data: '原始 ' + (storage.rawFiles || 0) + ' 个文件 · ' + fmtBytes(storage.rawBytes) + ' · 快照 ' + (storage.snapshotDays || 0) + ' 天',
+        collection: (draft ? (draft.enabled ? (pauseNow ? tr('临时暂停至 ') + fmtDateTime(pauseUntilValue) : tr('采集中')) : tr('采集已暂停')) : tr('读取中')) + (draft ? tr(' · 自动日报 ') + (draft.autoAnalyze ? draft.analysisTime : tr('关')) : ''),
+        ai: draft ? tr('标题：') + (draft.aiTitleMode === 'none' ? tr('不发送') : tr('脱敏')) + tr(' · 未分类不进：') + (draft.aiExcludeUncategorized ? tr('开') : tr('关')) + tr(' · 助手：') + (draft.agentToolsEnabled ? tr('开') : tr('关')) : '',
+        reminders: draft ? tr('夜间 ') + (draft.nightReminderEnabled ? tr('开') : tr('关')) + tr(' · 连续使用 ') + (draft.workBreakReminderEnabled ? tr('开') : tr('关')) + ' · ' + (mutedNow ? tr('静音中') : tr('未静音')) : '',
+        rules: draft ? tr('分类 ') + countJson(draft.categoriesText) + tr(' · 项目 ') + countJson(draft.projectRulesText) : '',
+        data: tr('原始 ') + (storage.rawFiles || 0) + tr(' 个文件 · ') + fmtBytes(storage.rawBytes) + tr(' · 快照 ') + (storage.snapshotDays || 0) + tr(' 天'),
       }
       return h('details', { className: 'dsh-h-details', open: true },
-        h('summary', null, '采集与隐私设置'),
+        h('summary', null, tr('采集与隐私设置')),
         draft ? h('div', { className: 'dsh-h-settings' },
-          h(SettingsGroup, { title: '采集与通知', summary: groupSummaries.collection, defaultOpen: true },
+          h(SettingsGroup, { title: tr('采集与通知'), summary: groupSummaries.collection, defaultOpen: true },
             h(SwitchRow, {
-              title: '开启采集',
-              desc: '关闭会停止后台采集器并移除开机自启；已记录的原始数据保留。',
+              title: tr('开启采集'),
+              desc: tr('关闭会停止后台采集器并移除开机自启；已记录的原始数据保留。'),
               checked: draft.enabled,
               onChange: (v) => applyDraft({ enabled: v }),
             }),
             h(SwitchRow, {
-              title: '开机自启采集器',
-              desc: 'Windows 登录后自动在后台采集（当前用户级，不请求管理员权限）。',
+              title: tr('开机自启采集器'),
+              desc: tr('Windows 登录后自动在后台采集（当前用户级，不请求管理员权限）。'),
               checked: draft.autoStart,
               disabled: !draft.enabled,
               onChange: (v) => applyDraft({ autoStart: v }),
             }),
             h(SwitchRow, {
-              title: '每天自动生成日报',
-              desc: 'DSH 当时没开，会在下次启动补跑前一天。',
+              title: tr('每天自动生成日报'),
+              desc: tr('DSH 当时没开，会在下次启动补跑前一天。'),
               checked: draft.autoAnalyze,
               onChange: (v) => applyDraft({ autoAnalyze: v }),
             }),
             h(Field, {
-              label: '自动分析时间',
+              label: tr('自动分析时间'),
               control: h('input', {
                 type: 'time',
                 className: 'dsh-h-input',
                 style: { width: 96 },
                 value: draft.analysisTime,
                 disabled: !draft.autoAnalyze,
-                'aria-label': '自动分析时间',
+                'aria-label': tr('自动分析时间'),
                 onChange: (e) => applyDraft({ analysisTime: e.target.value || '22:00' }),
               }),
             }),
             h('div', { className: 'dsh-h-actions' },
               pauseNow
-                ? h(Button, { variant: 'quiet', onClick: () => props.onPauseCollection(0), disabled: props.saving }, '恢复采集')
-                : h(Button, { variant: 'quiet', onClick: () => props.onPauseCollection(30), disabled: props.saving }, '暂停采集 30 分钟'),
-              !pauseNow ? h(Button, { variant: 'quiet', onClick: () => props.onPauseCollection(60), disabled: props.saving }, '暂停采集 1 小时') : null,
-              h('span', { className: 'dsh-h-faint' }, pauseNow ? '已暂停至 ' + fmtDateTime(pauseUntilValue) : '临时暂停不停止采集器，只暂停写原始记录与自动提醒'),
+                ? h(Button, { variant: 'quiet', onClick: () => props.onPauseCollection(0), disabled: props.saving }, tr('恢复采集'))
+                : h(Button, { variant: 'quiet', onClick: () => props.onPauseCollection(30), disabled: props.saving }, tr('暂停采集 30 分钟')),
+              !pauseNow ? h(Button, { variant: 'quiet', onClick: () => props.onPauseCollection(60), disabled: props.saving }, tr('暂停采集 1 小时')) : null,
+              h('span', { className: 'dsh-h-faint' }, pauseNow ? tr('已暂停至 ') + fmtDateTime(pauseUntilValue) : tr('临时暂停不停止采集器，只暂停写原始记录与自动提醒')),
             ),
           ),
 
-          h(SettingsGroup, { title: 'AI 与隐私', summary: groupSummaries.ai, defaultOpen: false },
+          h(SettingsGroup, { title: tr('AI 与隐私'), summary: groupSummaries.ai, defaultOpen: false },
             h(SwitchRow, {
-              title: '本地日报也做脱敏',
-              desc: '日报 Markdown 也去掉 URL 参数、邮箱和长 Token。',
+              title: tr('本地日报也做脱敏'),
+              desc: tr('日报 Markdown 也去掉 URL 参数、邮箱和长 Token。'),
               checked: draft.redactLocalReports,
               onChange: (v) => applyDraft({ redactLocalReports: v }),
             }),
             h(Field, {
-              label: '发给 AI 的标题档位',
+              label: tr('发给 AI 的标题档位'),
               control: h('select', {
                 className: 'dsh-h-select',
                 value: draft.aiTitleMode,
-                'aria-label': '发给 AI 的标题档位',
+                'aria-label': tr('发给 AI 的标题档位'),
                 onChange: (e) => applyDraft({ aiTitleMode: e.target.value }),
               },
-                h('option', { value: 'redacted' }, '脱敏标题（默认：去 URL 参数、邮箱、长 Token）'),
-                h('option', { value: 'none' }, '仅统计：不发送任何窗口标题'),
+                h('option', { value: 'redacted' }, tr('脱敏标题（默认：去 URL 参数、邮箱、长 Token）')),
+                h('option', { value: 'none' }, tr('仅统计：不发送任何窗口标题')),
               ),
             }),
             h(SwitchRow, {
-              title: '未分类的活动也不进 AI',
-              desc: '勾选后，未命中任何分类规则的样本在送入 AI 前被剔除；本地面板仍可见。',
+              title: tr('未分类的活动也不进 AI'),
+              desc: tr('勾选后，未命中任何分类规则的样本在送入 AI 前被剔除；本地面板仍可见。'),
               checked: draft.aiExcludeUncategorized,
               onChange: (v) => applyDraft({ aiExcludeUncategorized: v }),
             }),
             h(SwitchRow, {
-              title: '允许 DSH 助手读取习惯数据',
-              desc: '只读工具 habit_read：day 返回与 AI 日报同源且已按上方隐私设置过滤的上下文，week 仅返回数值摘要；默认关闭，不修改任何数据。',
+              title: tr('允许 DSH 助手读取习惯数据'),
+              desc: tr('只读工具 habit_read：day 返回与 AI 日报同源且已按上方隐私设置过滤的上下文，week 仅返回数值摘要；默认关闭，不修改任何数据。'),
               checked: draft.agentToolsEnabled,
               onChange: (v) => applyDraft({ agentToolsEnabled: v }),
             }),
           ),
 
-          h(SettingsGroup, { title: '提醒与休息', summary: groupSummaries.reminders, defaultOpen: false },
+          h(SettingsGroup, { title: tr('提醒与休息'), summary: groupSummaries.reminders, defaultOpen: false },
             h(SwitchRow, {
-              title: '夜间收工提醒',
-              desc: '设定时间后仍在活跃时提醒一次收工；每晚最多一次，窗口默认到次日 04:00。',
+              title: tr('夜间收工提醒'),
+              desc: tr('设定时间后仍在活跃时提醒一次收工；每晚最多一次，窗口默认到次日 04:00。'),
               checked: draft.nightReminderEnabled,
               onChange: (v) => applyDraft({ nightReminderEnabled: v }),
             }),
             h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
               h(Field, {
-                label: '开始时间',
+                label: tr('开始时间'),
                 control: h('input', {
                   type: 'time', className: 'dsh-h-input', style: { width: 96 },
                   value: draft.nightReminderTime, disabled: !draft.nightReminderEnabled,
@@ -1941,7 +2472,7 @@ window.__ModuleLoader__.load({
                 }),
               }),
               h(Field, {
-                label: '结束时间（次日）',
+                label: tr('结束时间（次日）'),
                 control: h('input', {
                   type: 'time', className: 'dsh-h-input', style: { width: 96 },
                   value: draft.nightReminderEnd, disabled: !draft.nightReminderEnabled,
@@ -1950,35 +2481,35 @@ window.__ModuleLoader__.load({
               }),
             ),
             h(SwitchRow, {
-              title: '连续使用提醒',
-              desc: '连续活跃达到设定分钟数时提醒起来活动；空闲或锁屏会重置计时，提醒后重新计数。',
+              title: tr('连续使用提醒'),
+              desc: tr('连续活跃达到设定分钟数时提醒起来活动；空闲或锁屏会重置计时，提醒后重新计数。'),
               checked: draft.workBreakReminderEnabled,
               onChange: (v) => applyDraft({ workBreakReminderEnabled: v }),
             }),
             h(Field, {
-              label: '提醒间隔（分钟，20–180）',
+              label: tr('提醒间隔（分钟，20–180）'),
               control: h('input', {
                 type: 'number', min: 20, max: 180, step: 5, className: 'dsh-h-input', style: { width: 96 },
                 value: draft.workBreakMinutes, disabled: !draft.workBreakReminderEnabled,
                 onChange: (e) => applyDraft({ workBreakMinutes: e.target.value === '' ? '' : Number(e.target.value) }),
               }),
-              hint: '默认 50 分钟；空闲判定沿用采集器的空闲阈值（默认 5 分钟）。',
+              hint: tr('默认 50 分钟；空闲判定沿用采集器的空闲阈值（默认 5 分钟）。'),
             }),
             h(SwitchRow, {
-              title: '报告生成后提醒',
-              desc: '每天自动生成的日报完成后发一条 Windows 通知；手动分析不通知。',
+              title: tr('报告生成后提醒'),
+              desc: tr('每天自动生成的日报完成后发一条 Windows 通知；手动分析不通知。'),
               checked: draft.reportNotifyEnabled,
               onChange: (v) => applyDraft({ reportNotifyEnabled: v }),
             }),
             h(SwitchRow, {
-              title: '提醒静音时段',
-              desc: '时段内不弹夜间/连续使用提醒；测试提醒与日报通知不受影响。',
+              title: tr('提醒静音时段'),
+              desc: tr('时段内不弹夜间/连续使用提醒；测试提醒与日报通知不受影响。'),
               checked: draft.reminderQuietHoursEnabled,
               onChange: (v) => applyDraft({ reminderQuietHoursEnabled: v }),
             }),
             h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
               h(Field, {
-                label: '静音开始',
+                label: tr('静音开始'),
                 control: h('input', {
                   type: 'time', className: 'dsh-h-input', style: { width: 96 },
                   value: draft.reminderQuietStart, disabled: !draft.reminderQuietHoursEnabled,
@@ -1986,7 +2517,7 @@ window.__ModuleLoader__.load({
                 }),
               }),
               h(Field, {
-                label: '静音结束',
+                label: tr('静音结束'),
                 control: h('input', {
                   type: 'time', className: 'dsh-h-input', style: { width: 96 },
                   value: draft.reminderQuietEnd, disabled: !draft.reminderQuietHoursEnabled,
@@ -1995,7 +2526,7 @@ window.__ModuleLoader__.load({
               }),
             ),
             h(Field, {
-              label: '提醒静音应用（每行一个进程名，忽略大小写与 .exe；会议/演示时命中不弹提醒）',
+              label: tr('提醒静音应用（每行一个进程名，忽略大小写与 .exe；会议/演示时命中不弹提醒）'),
               control: h('textarea', {
                 rows: 4, className: 'dsh-h-textarea', value: draft.reminderMuteAppsText, spellCheck: false,
                 onChange: (e) => applyDraft({ reminderMuteAppsText: e.target.value }),
@@ -2005,21 +2536,21 @@ window.__ModuleLoader__.load({
               h(Button, {
                 variant: 'quiet', onClick: props.onTestReminder,
                 disabled: Boolean(props.reminderTesting) || !collectorAlive,
-                title: collectorAlive ? '' : '采集器未运行或已暂停，无法发送测试提醒',
-              }, props.reminderTesting ? '发送中…' : '发送测试提醒'),
+                title: collectorAlive ? '' : tr('采集器未运行或已暂停，无法发送测试提醒'),
+              }, props.reminderTesting ? tr('发送中…') : tr('发送测试提醒')),
               mutedNow
-                ? h(Button, { variant: 'quiet', onClick: () => props.onMuteReminders('off'), disabled: props.saving }, '取消静音')
-                : h(Button, { variant: 'quiet', onClick: () => props.onMuteReminders('hour'), disabled: props.saving }, '静音 1 小时'),
-              !mutedNow ? h(Button, { variant: 'quiet', onClick: () => props.onMuteReminders('night'), disabled: props.saving }, '静音到明早 7 点') : null,
-              h('span', { className: 'dsh-h-faint' }, mutedNow ? '已静音至 ' + fmtDateTime(mutedUntil) : '未静音'),
+                ? h(Button, { variant: 'quiet', onClick: () => props.onMuteReminders('off'), disabled: props.saving }, tr('取消静音'))
+                : h(Button, { variant: 'quiet', onClick: () => props.onMuteReminders('hour'), disabled: props.saving }, tr('静音 1 小时')),
+              !mutedNow ? h(Button, { variant: 'quiet', onClick: () => props.onMuteReminders('night'), disabled: props.saving }, tr('静音到明早 7 点')) : null,
+              h('span', { className: 'dsh-h-faint' }, mutedNow ? tr('已静音至 ') + fmtDateTime(mutedUntil) : tr('未静音')),
             ),
             h('div', { className: 'dsh-h-faint' }, lastStateText),
-            h('div', { className: 'dsh-h-faint' }, '提醒走 Windows 系统通知（托盘气泡），可能被专注助手 / 勿扰模式拦截；默认全部关闭。'),
+            h('div', { className: 'dsh-h-faint' }, tr('提醒走 Windows 系统通知（托盘气泡），可能被专注助手 / 勿扰模式拦截；默认全部关闭。')),
           ),
 
-          h(SettingsGroup, { title: '规则', summary: groupSummaries.rules, defaultOpen: false },
+          h(SettingsGroup, { title: tr('规则'), summary: groupSummaries.rules, defaultOpen: false },
             h(Field, {
-              label: '分类规则（JSON 数组；name 用 > 分层，regex 忽略大小写匹配应用名或标题，priority 可省略，private: true 不进 AI）',
+              label: tr('分类规则（JSON 数组；name 用 > 分层，regex 忽略大小写匹配应用名或标题，priority 可省略，private: true 不进 AI）'),
               control: h('textarea', {
                 rows: 10,
                 className: 'dsh-h-textarea dsh-h-mono-input',
@@ -2031,25 +2562,25 @@ window.__ModuleLoader__.load({
                 h(Button, {
                   variant: 'quiet',
                   onClick: () => applyDraft({ categoriesText: JSON.stringify(Array.isArray(data.defaultCategories) ? data.defaultCategories : [], null, 2) }),
-                }, '恢复内置默认分类'),
-                h('span', { className: 'dsh-h-faint' }, '保存时校验正则；无效规则会被拒绝'),
+                }, tr('恢复内置默认分类')),
+                h('span', { className: 'dsh-h-faint' }, tr('保存时校验正则；无效规则会被拒绝')),
               ),
             }),
             h(CategoryWorkbench, { data, draft, applyDraft }),
             h(Field, {
-              label: '项目规则（JSON 数组）：{ name, regex, priority? }；匹配应用名或标题后归入该项目，未命中为「未归属项目」',
+              label: tr('项目规则（JSON 数组）：{ name, regex, priority? }；匹配应用名或标题后归入该项目，未命中为「未归属项目」'),
               control: h('textarea', {
                 rows: 3,
                 className: 'dsh-h-textarea dsh-h-mono-input',
                 value: draft.projectRulesText,
                 spellCheck: false,
-                placeholder: '[{"name":"项目 Alpha","regex":"Alpha|alpha-project"}]',
+                placeholder: tr('[{"name":"项目 Alpha","regex":"Alpha|alpha-project"}]'),
                 onChange: (e) => applyDraft({ projectRulesText: e.target.value }),
               }),
-              hint: '正则忽略大小写，分别匹配应用名与归一化后的窗口标题；多条命中按 priority（未写=0，后写优先）选择。归属在排除/隐私/别名之后计算，影响面板项目结构、每日快照/近 7 天趋势、行为画像、活动搜索与 AI 可见汇总（含「未归属项目」）；不改写 raw。无匹配时所有时间记在「未归属项目」。',
+              hint: tr('正则忽略大小写，分别匹配应用名与归一化后的窗口标题；多条命中按 priority（未写=0，后写优先）选择。归属在排除/隐私/别名之后计算，影响面板项目结构、每日快照/近 7 天趋势、行为画像、活动搜索与 AI 可见汇总（含「未归属项目」）；不改写 raw。无匹配时所有时间记在「未归属项目」。'),
             }),
             h(Field, {
-              label: '应用别名（每行一条：原进程名 => 显示名；忽略大小写与 .exe；用于合并多个入口）',
+              label: tr('应用别名（每行一条：原进程名 => 显示名；忽略大小写与 .exe；用于合并多个入口）'),
               control: h('textarea', {
                 rows: 3,
                 className: 'dsh-h-textarea',
@@ -2058,10 +2589,10 @@ window.__ModuleLoader__.load({
                 placeholder: 'claude => Claude Code',
                 onChange: (e) => applyDraft({ appAliasesText: e.target.value }),
               }),
-              hint: '在排除/隐私规则之后应用：合并应用排行、片段、分类匹配、周报与 AI 可见应用统计；不改写 raw。示例：Claude CLI => Claude Code',
+              hint: tr('在排除/隐私规则之后应用：合并应用排行、片段、分类匹配、周报与 AI 可见应用统计；不改写 raw。示例：Claude CLI => Claude Code'),
             }),
             h(Field, {
-              label: '排除的应用（每行一个进程名，忽略大小写与 .exe；命中不写入）',
+              label: tr('排除的应用（每行一个进程名，忽略大小写与 .exe；命中不写入）'),
               control: h('textarea', {
                 rows: 4,
                 className: 'dsh-h-textarea',
@@ -2071,7 +2602,7 @@ window.__ModuleLoader__.load({
               }),
             }),
             h(Field, {
-              label: '排除的窗口标题关键词（每行一个，子串匹配；命中不写入）',
+              label: tr('排除的窗口标题关键词（每行一个，子串匹配；命中不写入）'),
               control: h('textarea', {
                 rows: 3,
                 className: 'dsh-h-textarea',
@@ -2081,7 +2612,7 @@ window.__ModuleLoader__.load({
               }),
             }),
             h(Field, {
-              label: '隐私规则（JSON 数组）：{ pattern, field: "app" | "title", action: "drop" | "redact", replacement? }',
+              label: tr('隐私规则（JSON 数组）：{ pattern, field: "app" | "title", action: "drop" | "redact", replacement? }'),
               control: h('textarea', {
                 rows: 4,
                 className: 'dsh-h-textarea dsh-h-mono-input',
@@ -2089,61 +2620,62 @@ window.__ModuleLoader__.load({
                 spellCheck: false,
                 onChange: (e) => applyDraft({ privacyRulesText: e.target.value }),
               }),
-              hint: 'drop = 整条不记录；redact = 把命中的字段替换为 replacement（默认「已隐藏」）并保留应用/时长。示例：[{"pattern":"银行|网银","field":"title","action":"redact","replacement":"[已隐藏]"}]。新规则对采集即时生效，也会在读聚合时重新过滤旧原始数据；磁盘上的旧 JSONL 文件要等保留期轮转或手动清理才会消失。',
+              hint: tr('drop = 整条不记录；redact = 把命中的字段替换为 replacement（默认「已隐藏」）并保留应用/时长。示例：[{"pattern":"银行|网银","field":"title","action":"redact","replacement":"[已隐藏]"}]。新规则对采集即时生效，也会在读聚合时重新过滤旧原始数据；磁盘上的旧 JSONL 文件要等保留期轮转或手动清理才会消失。'),
             }),
           ),
 
-          h(SettingsGroup, { title: '数据管理', summary: groupSummaries.data, defaultOpen: false },
-            h('div', { className: 'dsh-h-faint' }, '原始记录 ' + (storage.rawFiles || 0) + ' 个文件 · ' + fmtBytes(storage.rawBytes) + '；日报 ' + (storage.reportFiles || 0) + ' 个 · ' + fmtBytes(storage.reportBytes) + '；每日快照 ' + (storage.snapshotDays || 0) + ' 天'),
+          h(SettingsGroup, { title: tr('数据管理'), summary: groupSummaries.data, defaultOpen: false },
+            h('div', { className: 'dsh-h-faint' }, tr('原始记录 ') + (storage.rawFiles || 0) + tr(' 个文件 · ') + fmtBytes(storage.rawBytes) + tr('；日报 ') + (storage.reportFiles || 0) + tr(' 个 · ') + fmtBytes(storage.reportBytes) + tr('；每日快照 ') + (storage.snapshotDays || 0) + tr(' 天')),
             h('div', { className: 'dsh-h-actions' },
-              h(Button, { variant: 'quiet', onClick: () => props.onExport('settings'), disabled: Boolean(props.exportBusy) }, props.exportBusy === 'settings' ? '导出中…' : '导出设置 JSON'),
-              h(Button, { variant: 'quiet', onClick: () => props.onExport('reports'), disabled: Boolean(props.exportBusy) }, props.exportBusy === 'reports' ? '导出中…' : '导出全部日报 JSON'),
+              h(Button, { variant: 'quiet', onClick: () => props.onExport('settings'), disabled: Boolean(props.exportBusy) }, props.exportBusy === 'settings' ? tr('导出中…') : tr('导出设置 JSON')),
+              h(Button, { variant: 'quiet', onClick: () => props.onExport('reports'), disabled: Boolean(props.exportBusy) }, props.exportBusy === 'reports' ? tr('导出中…') : tr('导出全部日报 JSON')),
             ),
             h('div', { className: 'dsh-h-actions' },
-              h(Button, { variant: 'quiet', onClick: () => props.onExport('research'), disabled: Boolean(props.exportBusy) }, props.exportBusy === 'research' ? '导出中…' : '导出研究数据 JSON（匿名）'),
-              h('span', { className: 'dsh-h-faint', style: { fontSize: 11 } }, '每日 AI 可见汇总 + 处理后采样：应用/项目伪名、时间偏移秒、无标题；私有分类/未分类按 AI 口径排除；不含日报、实验、目标、自评等自由文本。'),
+              h(Button, { variant: 'quiet', onClick: () => props.onExport('research'), disabled: Boolean(props.exportBusy) }, props.exportBusy === 'research' ? tr('导出中…') : tr('导出研究数据 JSON（匿名）')),
+              h('span', { className: 'dsh-h-faint', style: { fontSize: 11 } }, tr('每日 AI 可见汇总 + 处理后采样：应用/项目伪名、时间偏移秒、无标题；私有分类/未分类按 AI 口径排除；不含日报、实验、目标、自评等自由文本。')),
             ),
             h('div', { className: 'dsh-h-actions' },
               confirmClear === 'today'
-                ? h(Button, { variant: 'danger', onClick: () => { props.onClearRaw('today'); setConfirmClear('') }, disabled: Boolean(props.clearBusy) }, props.clearBusy === 'today' ? '清理中…' : '再点一次确认删除今日原始记录')
-                : h(Button, { variant: 'quiet', onClick: () => setConfirmClear('today'), disabled: Boolean(props.clearBusy) }, '删除今日原始记录'),
+                ? h(Button, { variant: 'danger', onClick: () => { props.onClearRaw('today'); setConfirmClear('') }, disabled: Boolean(props.clearBusy) }, props.clearBusy === 'today' ? tr('清理中…') : tr('再点一次确认删除今日原始记录'))
+                : h(Button, { variant: 'quiet', onClick: () => setConfirmClear('today'), disabled: Boolean(props.clearBusy) }, tr('删除今日原始记录')),
               confirmClear === 'all'
-                ? h(Button, { variant: 'danger', onClick: () => { props.onClearRaw('all'); setConfirmClear('') }, disabled: Boolean(props.clearBusy) }, props.clearBusy === 'all' ? '清理中…' : '再点一次确认删除全部原始记录')
-                : h(Button, { variant: 'quiet', onClick: () => setConfirmClear('all'), disabled: Boolean(props.clearBusy) }, '删除全部原始记录'),
-              confirmClear ? h(Button, { variant: 'quiet', onClick: () => setConfirmClear(''), disabled: Boolean(props.clearBusy) }, '取消') : null,
+                ? h(Button, { variant: 'danger', onClick: () => { props.onClearRaw('all'); setConfirmClear('') }, disabled: Boolean(props.clearBusy) }, props.clearBusy === 'all' ? tr('清理中…') : tr('再点一次确认删除全部原始记录'))
+                : h(Button, { variant: 'quiet', onClick: () => setConfirmClear('all'), disabled: Boolean(props.clearBusy) }, tr('删除全部原始记录')),
+              confirmClear ? h(Button, { variant: 'quiet', onClick: () => setConfirmClear(''), disabled: Boolean(props.clearBusy) }, tr('取消')) : null,
             ),
-            h('div', { className: 'dsh-h-faint' }, '删除只针对 raw/YYYY-MM-DD.jsonl 原始采样；日报、每日快照、设置与提醒状态都不会被删除。删除不可撤销，需要点两次确认。'),
+            h('div', { className: 'dsh-h-faint' }, tr('删除只针对 raw/YYYY-MM-DD.jsonl 原始采样；日报、每日快照、设置与提醒状态都不会被删除。删除不可撤销，需要点两次确认。')),
           ),
 
           (diag.initError || diag.tickError || diag.syncError)
-            ? h('div', { className: 'dsh-h-diag' }, [diag.initError ? '初始化：' + diag.initError : '', diag.tickError ? '调度：' + diag.tickError : '', diag.syncError ? '采集器：' + diag.syncError : ''].filter(Boolean).join('；'))
+            ? h('div', { className: 'dsh-h-diag' }, [diag.initError ? tr('初始化：') + diag.initError : '', diag.tickError ? tr('调度：') + diag.tickError : '', diag.syncError ? tr('采集器：') + diag.syncError : ''].filter(Boolean).join('；'))
             : null,
           (diag.routeOk === false && diag.routeReason && diag.routeReason !== 'not-run')
-            ? h('div', { className: 'dsh-h-diag' }, '面板接口状态：' + diag.routeReason)
+            ? h('div', { className: 'dsh-h-diag' }, tr('面板接口状态：') + diag.routeReason)
             : null,
 
           h('div', { className: 'dsh-h-actions', style: { paddingTop: 12 } },
-            h(Button, { variant: 'primary', onClick: props.onSave, disabled: props.saving || !props.settingsDirty }, props.saving ? '保存中…' : '保存设置'),
+            h(Button, { variant: 'primary', onClick: props.onSave, disabled: props.saving || !props.settingsDirty }, props.saving ? tr('保存中…') : tr('保存设置')),
             h(Button, {
               onClick: () => { props.onRevert(props.settings); props.onClearMessages() },
               disabled: props.saving || !props.settingsDirty,
-            }, '撤销修改'),
-            props.settingsDirty ? h('span', { className: 'dsh-h-faint' }, '有未保存的修改') : null,
+            }, tr('撤销修改')),
+            props.settingsDirty ? h('span', { className: 'dsh-h-faint' }, tr('有未保存的修改')) : null,
           ),
           props.notice ? h('div', { className: 'dsh-h-save-feedback is-ok', role: 'status' }, props.notice) : null,
           props.actionError ? h('div', { className: 'dsh-h-save-feedback is-error', role: 'alert' }, props.actionError) : null,
 
           h('div', { className: 'dsh-h-foot', style: { paddingTop: 12 } },
-            '所有原始记录只保存在这台电脑。不截屏、不记录按键、不读取剪贴板；生成日报时按上方「发给 AI 的标题档位」把聚合统计（以及脱敏标题或仅统计）交给 DSH 的模型服务；私有分类与勾选排除的未分类活动在送入 AI 前整体剔除。',
-            data.dataDir ? h('div', { className: 'dsh-h-foot-path', style: { marginTop: 3 } }, '数据目录：' + data.dataDir) : null,
+            tr('所有原始记录只保存在这台电脑。不截屏、不记录按键、不读取剪贴板；生成日报时按上方「发给 AI 的标题档位」把聚合统计（以及脱敏标题或仅统计）交给 DSH 的模型服务；私有分类与勾选排除的未分类活动在送入 AI 前整体剔除。'),
+            data.dataDir ? h('div', { className: 'dsh-h-foot-path', style: { marginTop: 3 } }, tr('数据目录：') + data.dataDir) : null,
           ),
-        ) : h('div', { className: 'dsh-h-faint' }, '读取中…'),
+        ) : h('div', { className: 'dsh-h-faint' }, tr('读取中…')),
       )
     }
 
     /* ---------------- panel ---------------- */
 
     function Panel() {
+      useLang()
       const [view, setView] = useState('overview')
       const [selectedDate, setSelectedDate] = useState(null)
       const [data, setData] = useState(null)
@@ -2242,7 +2774,7 @@ window.__ModuleLoader__.load({
         setAnalyzing(true); setActionError(''); setNotice('')
         try {
           await postJson('/analyze', { date: target, force: true })
-          flash('日报已生成')
+          flash(tr('日报已生成'))
           if (dateRef.current === null || dateRef.current === target) await load(target, true)
         } catch (e) {
           setActionError(String((e && e.message) || e))
@@ -2264,8 +2796,8 @@ window.__ModuleLoader__.load({
             redactLocalReports: Boolean(draft.redactLocalReports),
             excludeApps: splitLines(draft.excludeAppsText),
             excludeTitleKeywords: splitLines(draft.excludeTitleKeywordsText),
-            categories: parseJsonArrayText(draft.categoriesText, '分类规则'),
-            privacyRules: parseJsonArrayText(draft.privacyRulesText, '隐私规则'),
+            categories: parseJsonArrayText(draft.categoriesText, tr('分类规则')),
+            privacyRules: parseJsonArrayText(draft.privacyRulesText, tr('隐私规则')),
             aiTitleMode: draft.aiTitleMode,
             aiExcludeUncategorized: Boolean(draft.aiExcludeUncategorized),
             nightReminderEnabled: Boolean(draft.nightReminderEnabled),
@@ -2281,13 +2813,13 @@ window.__ModuleLoader__.load({
             reportNotifyEnabled: Boolean(draft.reportNotifyEnabled),
             pauseUntil: Number(draft.pauseUntil) || 0,
             appAliases: parseAppAliasesText(draft.appAliasesText),
-            projectRules: parseJsonArrayText(draft.projectRulesText, '项目规则'),
+            projectRules: parseJsonArrayText(draft.projectRulesText, tr('项目规则')),
             agentToolsEnabled: Boolean(draft.agentToolsEnabled),
           })
           setDraft(pickDraft(res.settings))
           setPreview(null)
           setSettingsRev((k) => k + 1)
-          flash(res.settings.enabled ? '设置已保存，采集已开启' : '设置已保存，采集已暂停')
+          flash(res.settings.enabled ? tr('设置已保存，采集已开启') : tr('设置已保存，采集已暂停'))
           await load(data ? data.date : undefined, true)
         } catch (e) {
           setActionError(String((e && e.message) || e))
@@ -2302,7 +2834,7 @@ window.__ModuleLoader__.load({
         setReminderTesting(true); setActionError(''); setNotice('')
         try {
           await postJson('/reminders/test', {})
-          flash('测试提醒已排队，最多约 5 秒后出现；若没看到，请检查 Windows 通知 / 专注助手设置')
+          flash(tr('测试提醒已排队，最多约 5 秒后出现；若没看到，请检查 Windows 通知 / 专注助手设置'))
           setTimeout(() => { void load(dateRef.current || undefined, true) }, 7000)
         } catch (e) {
           setActionError(String((e && e.message) || e))
@@ -2316,7 +2848,7 @@ window.__ModuleLoader__.load({
         setExperimentBusy(true); setActionError(''); setNotice('')
         try {
           const res = await postJson('/experiments/adopt', { text, sourceDate: data.date })
-          flash(res.duplicate ? '这个小实验已经采纳过了' : '已设为小实验，次日会提醒你反馈')
+          flash(res.duplicate ? tr('这个小实验已经采纳过了') : tr('已设为小实验，次日会提醒你反馈'))
           await load(data.date, true)
         } catch (e) {
           setActionError(String((e && e.message) || e))
@@ -2330,7 +2862,7 @@ window.__ModuleLoader__.load({
         setExperimentBusy(true); setActionError(''); setNotice('')
         try {
           await postJson('/experiments/resolve', { id, result })
-          flash(result === 'tried' ? '已记录：试了' : result === 'skipped' ? '已记录：没试' : '已改到明天')
+          flash(result === 'tried' ? tr('已记录：试了') : result === 'skipped' ? tr('已记录：没试') : tr('已改到明天'))
           await load(data.date, true)
         } catch (e) {
           setActionError(String((e && e.message) || e))
@@ -2346,7 +2878,7 @@ window.__ModuleLoader__.load({
         try {
           const res = await postJson('/settings', { pauseUntil: until })
           setDraft((prev) => prev ? Object.assign({}, prev, { pauseUntil: res.settings.pauseUntil }) : pickDraft(res.settings))
-          flash(until > 0 ? '采集已临时暂停至 ' + fmtDateTime(until) + '，到时自动恢复' : '已恢复采集')
+          flash(until > 0 ? tr('采集已临时暂停至 ') + fmtDateTime(until) + tr('，到时自动恢复') : tr('已恢复采集'))
           await load(data.date, true)
         } catch (e) {
           setActionError(String((e && e.message) || e))
@@ -2362,7 +2894,7 @@ window.__ModuleLoader__.load({
         try {
           const res = await request('/data/export?kind=' + encodeURIComponent(kind))
           const blob = new Blob([JSON.stringify(res, null, 2)], { type: 'application/json' })
-          if (!URL.createObjectURL) throw new Error('当前环境不支持下载')
+          if (!URL.createObjectURL) throw new Error(tr('当前环境不支持下载'))
           const url = URL.createObjectURL(blob)
           const a = document.createElement('a')
           a.href = url
@@ -2371,9 +2903,9 @@ window.__ModuleLoader__.load({
           a.click()
           a.remove()
           setTimeout(() => { try { URL.revokeObjectURL(url) } catch (ignore) { /* ignore */ } }, 1000)
-          flash(kind === 'reports' ? '已开始下载全部日报 JSON（共 ' + (res.count || 0) + ' 份）' : kind === 'research' ? '已开始下载匿名研究数据 JSON（含处理后采样）' : '已开始下载设置 JSON')
+          flash(kind === 'reports' ? tr('已开始下载全部日报 JSON（共 ') + (res.count || 0) + tr(' 份）') : kind === 'research' ? tr('已开始下载匿名研究数据 JSON（含处理后采样）') : tr('已开始下载设置 JSON'))
         } catch (e) {
-          setActionError('导出失败：' + String((e && e.message) || e))
+          setActionError(tr('导出失败：') + String((e && e.message) || e))
         } finally {
           setExportBusy('')
         }
@@ -2384,7 +2916,7 @@ window.__ModuleLoader__.load({
         setClearBusy(scope); setActionError(''); setNotice('')
         try {
           const res = await postJson('/data/clear-raw', { scope })
-          flash(res.count > 0 ? '已删除 ' + res.count + ' 个原始记录文件（日报 / 快照 / 设置保留）' : '没有可删除的原始记录')
+          flash(res.count > 0 ? tr('已删除 ') + res.count + tr(' 个原始记录文件（日报 / 快照 / 设置保留）') : tr('没有可删除的原始记录'))
           await load(data.date, true)
         } catch (e) {
           setActionError(String((e && e.message) || e))
@@ -2407,7 +2939,7 @@ window.__ModuleLoader__.load({
         try {
           const res = await postJson('/settings', { reminderMutedUntil: until })
           setDraft((prev) => prev ? Object.assign({}, prev, { reminderMutedUntil: res.settings.reminderMutedUntil }) : pickDraft(res.settings))
-          flash(until > 0 ? '提醒已静音至 ' + fmtDateTime(until) + '，可随时取消' : '已取消提醒静音')
+          flash(until > 0 ? tr('提醒已静音至 ') + fmtDateTime(until) + tr('，可随时取消') : tr('已取消提醒静音'))
           await load(data.date, true)
         } catch (e) {
           setActionError(String((e && e.message) || e))
@@ -2456,7 +2988,7 @@ window.__ModuleLoader__.load({
           setCopied(true)
           setTimeout(() => setCopied(false), 1600)
         } catch (e) {
-          setActionError('复制失败：' + String((e && e.message) || e))
+          setActionError(tr('复制失败：') + String((e && e.message) || e))
         }
       }
 
@@ -2468,13 +3000,13 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dsh-h-header' },
             h('div', { className: 'dsh-h-brand' },
               h('span', { className: 'dsh-h-mark' }, h(HabitIcon, { size: 17 })),
-              h('h2', { className: 'dsh-h-title' }, '电脑习惯'),
+              h('h2', { className: 'dsh-h-title' }, tr('电脑习惯')),
             ),
           ),
           loadError
             ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', style: { marginTop: 12 } }, loadError)
-            : h('div', { className: 'dsh-h-faint', style: { marginTop: 12 } }, loading ? '读取中…' : '暂无数据'),
-          loadError ? h('div', { className: 'dsh-h-actions', style: { marginTop: 10 } }, h(Button, { onClick: () => { setLoading(true); void load(null) } }, '重试')) : null,
+            : h('div', { className: 'dsh-h-faint', style: { marginTop: 12 } }, loading ? tr('读取中…') : tr('暂无数据')),
+          loadError ? h('div', { className: 'dsh-h-actions', style: { marginTop: 10 } }, h(Button, { onClick: () => { setLoading(true); void load(null) } }, tr('重试'))) : null,
         )
       }
 
@@ -2493,10 +3025,10 @@ window.__ModuleLoader__.load({
 
       const dueCount = data.experiments && Array.isArray(data.experiments.due) ? data.experiments.due.length : 0
       const tabs = [
-        { key: 'overview', label: '概览', badge: dueCount > 0 ? String(dueCount) : '' },
-        { key: 'ai', label: 'AI 日报', badge: analyzing ? '…' : (liveError ? '!' : '') },
-        { key: 'portrait', label: '画像', badge: '' },
-        { key: 'settings', label: '设置', badge: settingsDirty ? '•' : '' },
+        { key: 'overview', label: tr('概览'), badge: dueCount > 0 ? String(dueCount) : '' },
+        { key: 'ai', label: tr('AI 日报'), badge: analyzing ? '…' : (liveError ? '!' : '') },
+        { key: 'portrait', label: tr('画像'), badge: '' },
+        { key: 'settings', label: tr('设置'), badge: settingsDirty ? '•' : '' },
       ]
       return h('div', { className: ROOT_CLASS, ref: rootRef },
         styleTag,
@@ -2513,11 +3045,11 @@ window.__ModuleLoader__.load({
             onPick: (value) => { setNotice(''); setActionError(''); setSelectedDate(value) },
             onToday: () => { setNotice(''); setActionError(''); setSelectedDate(data.today) },
           }),
-          pausedNow ? h('div', { className: 'dsh-h-banner', style: { marginTop: 10, borderColor: 'var(--dsh-h-warn)' } }, '采集临时暂停至 ' + fmtDateTime(settings.pauseUntil) + '（不写原始记录、自动提醒暂停；到时自动恢复）') : null,
-          loadError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', role: 'alert', style: { marginTop: 10 } }, '刷新失败：' + loadError) : null,
+          pausedNow ? h('div', { className: 'dsh-h-banner', style: { marginTop: 10, borderColor: 'var(--dsh-h-warn)' } }, tr('采集临时暂停至 ') + fmtDateTime(settings.pauseUntil) + tr('（不写原始记录、自动提醒暂停；到时自动恢复）')) : null,
+          loadError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', role: 'alert', style: { marginTop: 10 } }, tr('刷新失败：') + loadError) : null,
           actionError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', role: 'alert', style: { marginTop: 10 } }, actionError) : null,
           notice ? h('div', { className: 'dsh-h-banner', role: 'status', 'aria-live': 'polite', style: { marginTop: 10 } }, notice) : null,
-          h('div', { className: 'dsh-h-tabs', role: 'group', 'aria-label': '电脑习惯视图切换' }, tabs.map((t) => h('button', {
+          h('div', { className: 'dsh-h-tabs', role: 'group', 'aria-label': tr('电脑习惯视图切换') }, tabs.map((t) => h('button', {
             key: 'tab-' + t.key, type: 'button', className: 'dsh-h-tab' + (view === t.key ? ' is-active' : ''),
             'aria-pressed': view === t.key ? 'true' : 'false', onClick: () => switchView(t.key),
           }, h('span', null, t.label), t.badge ? h('span', { className: 'dsh-h-tab-badge' }, t.badge) : null))),
@@ -2529,8 +3061,8 @@ window.__ModuleLoader__.load({
             h(RhythmChart, {
               mode: 'day', hours: agg.hourly || [],
               nowHour: data.date === data.today && data.now ? new Date(data.now).getHours() : null,
-              title: '今日节律 · 24 小时', ariaLabel: '今日节律图：每小时活跃、空闲与切换',
-              footnote: '柱高 = 记录到的活跃 + 空闲时长（空白 = 无记录，不估算）；夜间列有浅底色；悬停/聚焦/点按柱子查看每小时明细。',
+              title: tr('今日节律 · 24 小时'), ariaLabel: tr('今日节律图：每小时活跃、空闲与切换'),
+              footnote: tr('柱高 = 记录到的活跃 + 空闲时长（空白 = 无记录，不估算）；夜间列有浅底色；悬停/聚焦/点按柱子查看每小时明细。'),
             }),
           ),
           h(WeeklyTrend, {
@@ -2544,33 +3076,33 @@ window.__ModuleLoader__.load({
           h(DistributionCard, { agg }),
           h(ActivityLanesChart, { agg, date: data.date, today: data.today, now: data.now }),
           h(FocusBars, { agg }),
-          h(Section, { title: '搜索活动', meta: '仅本机 · 不调用 AI' },
+          h(Section, { title: tr('搜索活动'), meta: tr('仅本机 · 不调用 AI') },
             h('form', { className: 'dsh-h-actions', onSubmit: handleSearch, style: { gap: 6 } },
               h('input', {
                 type: 'search', className: 'dsh-h-input', style: { flex: '1 1 160px', minWidth: 0 },
-                placeholder: '搜索应用或标题关键词（例如 代码）', value: searchQuery,
-                'aria-label': '搜索活动', onChange: (e) => setSearchQuery(e.target.value),
+                placeholder: tr('搜索应用或标题关键词（例如 代码）'), value: searchQuery,
+                'aria-label': tr('搜索活动'), onChange: (e) => setSearchQuery(e.target.value),
               }),
-              h('button', { type: 'submit', className: 'dsh-h-btn', disabled: searchBusy || !String(searchQuery || '').trim() }, searchBusy ? '搜索中…' : '搜索'),
+              h('button', { type: 'submit', className: 'dsh-h-btn', disabled: searchBusy || !String(searchQuery || '').trim() }, searchBusy ? tr('搜索中…') : tr('搜索')),
             ),
-            searchError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, '搜索失败：' + searchError) : null,
+            searchError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, tr('搜索失败：') + searchError) : null,
             searchResults ? (searchResults.matches.length === 0
-              ? h('div', { className: 'dsh-h-faint' }, '没有匹配的活动（已被排除或被隐私规则 drop 的内容不会被搜到）。')
+              ? h('div', { className: 'dsh-h-faint' }, tr('没有匹配的活动（已被排除或被隐私规则 drop 的内容不会被搜到）。'))
               : h('div', null,
-                  h('div', { className: 'dsh-h-faint' }, '匹配 ' + searchResults.totalMatches + ' 段 · 共约 ' + fmtDur(searchResults.totalActiveMs) + (searchResults.totalMatches > searchResults.matches.length ? ' · 显示前 ' + searchResults.matches.length + ' 段' : '')),
+                  h('div', { className: 'dsh-h-faint' }, tr('匹配 ') + searchResults.totalMatches + tr(' 段 · 共约 ') + fmtDur(searchResults.totalActiveMs) + (searchResults.totalMatches > searchResults.matches.length ? tr(' · 显示前 ') + searchResults.matches.length + tr(' 段') : '')),
                   h('div', { className: 'dsh-h-segs', style: { marginTop: 6 } }, searchResults.matches.map((m, i) => h('div', { key: 'sr-' + m.start + '-' + i, className: 'dsh-h-seg' },
                     h('div', { className: 'dsh-h-seg-time' }, fmtClock(m.start) + '–' + fmtClock(m.end)),
                     h('div', { className: 'dsh-h-seg-body' },
                       h('div', { className: 'dsh-h-seg-head' },
                         h('span', { className: 'dsh-h-seg-app', title: m.app }, m.app),
-                        m.project && m.project !== '未归属项目' ? h('span', { className: 'dsh-h-faint', style: { fontSize: 11, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: m.project }, '· ' + m.project) : null,
+                        m.project && m.project !== '未归属项目' ? h('span', { className: 'dsh-h-faint', style: { fontSize: 11, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: m.project }, '· ' + trData(m.project)) : null,
                         h('span', { className: 'dsh-h-seg-dur' }, fmtDur(m.activeMs)),
                       ),
                       m.title ? h('div', { className: 'dsh-h-seg-title', title: m.title }, m.title) : null,
                     ),
                   ))),
                 ))
-              : h('div', { className: 'dsh-h-faint' }, '搜索当前日期（' + data.date + '）的应用名或窗口标题；只在本地匹配，不调用 AI，结果不会写盘。'),
+              : h('div', { className: 'dsh-h-faint' }, tr('搜索当前日期（') + data.date + tr('）的应用名或窗口标题；只在本地匹配，不调用 AI，结果不会写盘。')),
           ),
         ),
 
@@ -2584,7 +3116,7 @@ window.__ModuleLoader__.load({
             preview, previewLoading, previewError, onOpenPreview: loadPreview, onReloadPreview: loadPreview,
           }),
           h(BaselineCompareChart, { date: data.date }),
-          diag.modelTarget === null && !reportData ? h('div', { className: 'dsh-h-viz-foot' }, '提示：生成日报需要先在 DSH 里选择可用的模型。') : null,
+          diag.modelTarget === null && !reportData ? h('div', { className: 'dsh-h-viz-foot' }, tr('提示：生成日报需要先在 DSH 里选择可用的模型。')) : null,
         ),
 
         h('div', { className: 'dsh-h-view', 'data-view': 'portrait', style: { display: view === 'portrait' ? 'flex' : 'none' } },
@@ -2604,7 +3136,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dsh-h-foot' },
             h('div', null, collectorDetail(data)),
             data.collector && data.collector.sync && data.collector.sync.ok === false
-              ? h('div', { style: { color: 'var(--dsh-h-error)', marginTop: 2 } }, '采集器同步失败：' + (data.collector.sync.error || ''))
+              ? h('div', { style: { color: 'var(--dsh-h-error)', marginTop: 2 } }, tr('采集器同步失败：') + (data.collector.sync.error || ''))
               : null,
           ),
         ),
@@ -2618,10 +3150,10 @@ window.__ModuleLoader__.load({
         if (this.state.error) {
           return h('div', { className: ROOT_CLASS },
             h('div', { className: 'dsh-h-banner', 'data-tone': 'error' },
-              '电脑习惯面板出错：' + String((this.state.error && this.state.error.message) || this.state.error),
+              tr('电脑习惯面板出错：') + String((this.state.error && this.state.error.message) || this.state.error),
             ),
             h('div', { className: 'dsh-h-actions', style: { marginTop: 10 } },
-              h('button', { type: 'button', className: 'dsh-h-btn', onClick: () => this.setState({ error: null }) }, '重试'),
+              h('button', { type: 'button', className: 'dsh-h-btn', onClick: () => this.setState({ error: null }) }, tr('重试')),
             ),
           )
         }
@@ -2629,12 +3161,29 @@ window.__ModuleLoader__.load({
       }
     }
 
-    const Body = () => h(Boundary, null, h(Panel))
+    const Body = () => { useLang(); return h(Boundary, null, h(Panel)) }
+    const TabTitle = () => { useLang(); return h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 6 } }, h(HabitIcon, { size: 16 }), h('span', { style: { fontSize: 12 } }, tr('电脑习惯'))) }
     const TAB_ID = 'dsh-habit'
 
     return {
       inject: ['slots', 'sidebarRightTabs', 'sidebarRight', 'locale'],
       apply(ctx) {
+        if (typeof ctx.inject === 'function') {
+          try {
+            ctx.inject(['locale'], (scope) => {
+              const loc = scope && scope.locale
+              if (!loc) return
+              setLocaleService(loc)
+              let off = null
+              try { off = typeof loc.subscribe === 'function' ? loc.subscribe(() => refreshLang(true)) : null } catch (e) { off = null }
+              const cleanup = () => { try { if (typeof off === 'function') off() } catch (e) { /* ignore */ } ; if (I18N.service === loc) setLocaleService(null) }
+              try {
+                if (typeof scope.effect === 'function') scope.effect(() => cleanup, 'dsh-habit: locale subscription')
+                else if (typeof ctx.effect === 'function') ctx.effect(() => cleanup, 'dsh-habit: locale subscription')
+              } catch (e) { /* ignore */ }
+            })
+          } catch (e) { /* locale service is optional */ }
+        }
         ctx.effect(() => ctx.inject(['sidebarRightTabs', 'sidebarRight'], (injected) => {
           const tabs = injected.get('sidebarRightTabs')
           if (!tabs || typeof tabs.register !== 'function') return
@@ -2645,8 +3194,8 @@ window.__ModuleLoader__.load({
               kind: TAB_ID,
               keepMounted: true,
               priority: 'extension',
-              title: () => '电脑习惯',
-              guide: [{ id: TAB_ID, order: 61, title: () => '电脑习惯', icon: HabitIcon }],
+              title: () => tr('电脑习惯'),
+              guide: [{ id: TAB_ID, order: 61, title: () => tr('电脑习惯'), icon: HabitIcon }],
             }))
           } catch (error) {
             try { console.warn('[dsh-habit] tab registration failed:', (error && error.message) || error) } catch (ignore) { /* ignore */ }
@@ -2654,9 +3203,7 @@ window.__ModuleLoader__.load({
           }
           try {
             disposers.push(ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({ name: 'sidebar.right.pane.tab', key: TAB_ID }, Body)))
-            disposers.push(ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: TAB_ID }, () =>
-              h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 6 } }, h(HabitIcon, { size: 16 }), h('span', { style: { fontSize: 12 } }, '电脑习惯')),
-            )))
+            disposers.push(ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: TAB_ID }, TabTitle)))
           } catch (error) {
             try { console.warn('[dsh-habit] slot registration failed:', (error && error.message) || error) } catch (ignore) { /* ignore */ }
           }
