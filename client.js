@@ -142,6 +142,20 @@ window.__ModuleLoader__.load({
       '.dsh-h-expcard-label{font-size:11px;font-weight:700;color:var(--dsh-h-brand)}',
       '.dsh-h-expcard-item{display:flex;flex-direction:column;gap:5px}',
       '.dsh-h-expcard-text{font-size:13px;line-height:1.6;overflow-wrap:anywhere}',
+  /* self portrait */
+  '.dsh-h-rhythm{display:flex;align-items:flex-end;gap:2px;height:58px;margin-top:4px}',
+  '.dsh-h-rhythm-col{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px}',
+  '.dsh-h-rhythm-track{width:100%;flex:1;min-height:0;display:flex;align-items:flex-end;background:var(--dsh-h-sunken);border-radius:2px;overflow:hidden}',
+  '.dsh-h-rhythm-fill{width:100%;background:var(--dsh-h-brand);border-radius:2px 2px 0 0;opacity:.85;min-height:0}',
+  '.dsh-h-rhythm-fill.is-night{background:var(--dsh-h-warn,#e7b56a)}',
+  '.dsh-h-rhythm-tick{font-size:9px;line-height:10px;height:10px;color:var(--dsh-h-tertiary);white-space:nowrap}',
+  '.dsh-h-portrait-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:4px}',
+  '.dsh-h-portrait-row{display:flex;flex-direction:column;gap:2px;min-width:0}',
+  '.dsh-h-portrait-head{display:flex;justify-content:space-between;gap:8px;font-size:12px;line-height:1.5}',
+  '.dsh-h-portrait-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+  '.dsh-h-portrait-val{flex:none;color:var(--dsh-h-tertiary)}',
+  '.dsh-h-portrait-bar{height:4px;border-radius:2px;background:var(--dsh-h-sunken);overflow:hidden}',
+  '.dsh-h-portrait-bar-fill{height:100%;background:var(--dsh-h-brand);border-radius:2px;opacity:.8}',
       /* sections */
       '.dsh-h-section{display:flex;flex-direction:column;gap:9px;min-width:0;padding-top:16px;margin-top:16px;',
       'border-top:1px solid var(--dsh-h-border)}',
@@ -897,6 +911,119 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /* ---------------- self portrait (local, deterministic) ---------------- */
+
+    function PortraitSection(props) {
+      const data = props.data
+      const [mode, setMode] = useState('week')
+      const [portrait, setPortrait] = useState(null)
+      const [busy, setBusy] = useState(false)
+      const [error, setError] = useState('')
+      const [narrativeBusy, setNarrativeBusy] = useState(false)
+      const [narrativeError, setNarrativeError] = useState('')
+      const [refreshKey, setRefreshKey] = useState(0)
+      useEffect(() => {
+        let alive = true
+        setBusy(true); setError(''); setPortrait(null)
+        request('/portrait?end=' + encodeURIComponent(data.date) + '&window=' + encodeURIComponent(mode))
+          .then((res) => { if (alive) setPortrait(res) })
+          .catch((e) => { if (alive) { setError(String((e && e.message) || e)); setPortrait(null) } })
+          .finally(() => { if (alive) setBusy(false) })
+        return () => { alive = false }
+      }, [data.date, mode, refreshKey])
+      async function handleNarrative() {
+        if (narrativeBusy) return
+        setNarrativeBusy(true); setNarrativeError('')
+        try {
+          await postJson('/portrait/narrative', { end: data.date, window: mode })
+          setRefreshKey((k) => k + 1)
+        } catch (e) {
+          setNarrativeError(String((e && e.message) || e))
+        } finally {
+          setNarrativeBusy(false)
+        }
+      }
+      function portraitRows(items, kind) {
+        const rows = Array.isArray(items) ? items : []
+        if (rows.length === 0) return h('div', { className: 'dsh-h-faint', style: { fontSize: 11.5 } }, '暂无明细')
+        return h('div', { style: { display: 'flex', flexDirection: 'column', gap: 5 } }, rows.map((it, i) => {
+          const name = kind === 'category' ? it.name + (it.private ? ' · 私有（不进 AI）' : '') : it.app
+          const pct = Math.max(0, Math.min(100, Math.round((Number(it.share) || 0) * 100)))
+          return h('div', { key: 'pt-' + kind + '-' + i, className: 'dsh-h-portrait-row' },
+            h('div', { className: 'dsh-h-portrait-head' },
+              h('span', { className: 'dsh-h-portrait-name', title: name }, name),
+              h('span', { className: 'dsh-h-portrait-val' }, pct + '% · ' + fmtDur(it.activeMs)),
+            ),
+            h('div', { className: 'dsh-h-portrait-bar' }, h('div', { className: 'dsh-h-portrait-bar-fill', style: { width: Math.max(2, pct) + '%' } })),
+          )
+        }))
+      }
+      return h(Section, { title: '自我画像', meta: '本机 · 只读每日快照 · 不调用 AI' },
+        h('div', { className: 'dsh-h-actions' },
+          h(Button, { variant: mode === 'week' ? 'primary' : 'quiet', onClick: () => setMode('week'), style: { padding: '2px 8px', fontSize: 11.5 } }, '近 7 天'),
+          h(Button, { variant: mode === 'month' ? 'primary' : 'quiet', onClick: () => setMode('month'), style: { padding: '2px 8px', fontSize: 11.5 } }, '近 4 周'),
+          h('span', { className: 'dsh-h-faint', style: { fontSize: 11.5 } }, '行为观察，不是效率或人格评分'),
+        ),
+        busy && !portrait ? h('div', { className: 'dsh-h-faint' }, '正在汇总画像…') : null,
+        error ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, '画像加载失败：' + error) : null,
+        portrait ? h('div', { className: 'dsh-h-portrait', 'data-window': portrait.window },
+          h('div', { className: 'dsh-h-empty' },
+            h('div', { style: { fontWeight: 600 } }, portrait.windowLabel + ' · ' + portrait.startDate + ' → ' + portrait.endDate),
+            h('div', { className: 'dsh-h-faint' }, '覆盖 ' + portrait.coverage.daysWithData + '/' + portrait.coverage.windowDays + ' 天有记录'
+              + (portrait.coverage.daysWithData > 0 && portrait.coverage.partial ? '（覆盖不足，以下只代表有记录的天）' : '')),
+            portrait.coverage.daysWithData > 0 ? h('div', { className: 'dsh-h-trend-summary' },
+              h('span', { className: 'dsh-h-trend-total' }, '日均活跃 ' + fmtDur(portrait.totals.avgActiveMs)),
+              h('span', { className: 'dsh-h-faint' }, '日均切换 ' + portrait.totals.avgSwitches + ' 次'),
+              h('span', { className: 'dsh-h-faint' }, '专注块中位 ' + fmtDur(portrait.focus.medianDailyFocusMs)),
+              h('span', { className: 'dsh-h-faint' }, '单日最长 ' + fmtDur(portrait.focus.longestFocusMs)),
+              h('span', { className: 'dsh-h-faint' }, '每小时切换 ' + portrait.focus.switchesPerHour + ' 次'),
+            ) : null,
+            portrait.observations && portrait.observations.length ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4, marginTop: 2 } },
+              portrait.observations.map((s, i) => h('div', { key: 'pobs-' + i, className: 'dsh-h-wrap', style: { fontSize: 12.5, lineHeight: 1.55 } }, '· ' + s)),
+            ) : null,
+          ),
+          (portrait.coverage.daysWithData > 0 && portrait.rhythm.hourlyDays > 0 && portrait.rhythm.hourlyActiveMs.some((n) => n > 0)) ? h('div', { className: 'dsh-h-empty', style: { gap: 2 } },
+            h('div', { className: 'dsh-h-faint' }, '24 小时节律 · 活跃时长分布' + (portrait.rhythm.peakHours.length ? ' · 峰值时段 ' + portrait.rhythm.peakHours.map((p) => p.label).join('、') : '')),
+            h('div', { className: 'dsh-h-rhythm' }, portrait.rhythm.hourlyActiveMs.map((ms, hour) => {
+              const max = Math.max(1, ...portrait.rhythm.hourlyActiveMs)
+              const isNight = hour >= 22 || hour < 6
+              return h('div', { key: 'rh-' + hour, className: 'dsh-h-rhythm-col', title: String(hour).padStart(2, '0') + ':00 时段 · ' + fmtDur(ms) },
+                h('div', { className: 'dsh-h-rhythm-track' },
+                  h('div', { className: 'dsh-h-rhythm-fill' + (isNight ? ' is-night' : ''), style: { height: ms > 0 ? Math.max(4, Math.round(ms / max * 100)) + '%' : '0%' } }),
+                ),
+                h('div', { className: 'dsh-h-rhythm-tick' }, hour % 6 === 0 ? String(hour).padStart(2, '0') : ''),
+              )
+            })),
+            h('div', { className: 'dsh-h-faint', style: { fontSize: 11 } }, '夜间（22:00–06:00）占全部活跃 ' + Math.round(portrait.rhythm.nightShare * 100) + '% · 深夜活跃日（夜间≥30 分钟）' + portrait.rhythm.lateNightDays + ' 天'
+              + (portrait.rhythm.firstActiveHour !== null ? ' · 活跃跨度 ' + String(portrait.rhythm.firstActiveHour).padStart(2, '0') + ':00–' + String(portrait.rhythm.lastActiveHour).padStart(2, '0') + ':59' : '')),
+          ) : null,
+          portrait.coverage.daysWithData > 0 ? h('div', { className: 'dsh-h-empty' },
+            h('div', { className: 'dsh-h-portrait-grid' },
+              h('div', null, h('div', { className: 'dsh-h-faint', style: { marginBottom: 4 } }, '分类结构'), portraitRows(portrait.categories, 'category')),
+              h('div', null, h('div', { className: 'dsh-h-faint', style: { marginBottom: 4 } }, '应用结构'), portraitRows(portrait.apps, 'app')),
+            ),
+          ) : null,
+          (portrait.experiments && portrait.experiments.items && portrait.experiments.items.length > 0) ? h('div', { className: 'dsh-h-empty' },
+            h('div', { className: 'dsh-h-faint' }, '小实验反馈 · 试了 ' + portrait.experiments.tried + ' 次 / 没试 ' + portrait.experiments.skipped + ' 次'),
+            h('div', { style: { display: 'flex', flexDirection: 'column', gap: 3 } }, portrait.experiments.items.slice(0, 5).map((it, i) => h('div', { key: 'pexp-' + i, className: 'dsh-h-wrap', style: { fontSize: 12 } },
+              '· ' + it.date.slice(5) + ' · ' + (it.result === 'tried' ? '试了' : '没试') + '：' + it.text))),
+          ) : null,
+          h('div', { className: 'dsh-h-empty' },
+            h('div', { className: 'dsh-h-faint' }, 'AI 画像叙述（可选 · 默认不调用）'),
+            portrait.narrative && portrait.narrative.text ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+              h('div', { className: 'dsh-h-faint', style: { fontSize: 11 } }, '生成于 ' + fmtDateTime(portrait.narrative.generatedAt) + (portrait.narrative.model ? ' · ' + portrait.narrative.model : '') + ' · AI 只看到经过隐私过滤的汇总'),
+              h('div', { className: 'dsh-h-wrap', style: { whiteSpace: 'pre-wrap', fontSize: 12.5, lineHeight: 1.6 } }, portrait.narrative.text),
+            ) : h('div', { className: 'dsh-h-faint', style: { fontSize: 11.5 } }, '尚未生成。AI 只会看到经过隐私过滤的 AI 可见汇总（无标题、无私有分类样本时间），不会看到原始记录；没有可用模型时生成会报错，不会静默失败。'),
+            narrativeError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, 'AI 叙述失败：' + narrativeError) : null,
+            h('div', { className: 'dsh-h-actions' },
+              h(Button, { variant: 'quiet', onClick: handleNarrative, disabled: narrativeBusy || portrait.coverage.daysWithData === 0 }, narrativeBusy ? '生成中…' : (portrait.narrative && portrait.narrative.text ? '重新生成 AI 画像叙述' : '生成 AI 画像叙述')),
+            ),
+          ),
+          h('div', { className: 'dsh-h-faint', style: { fontSize: 11 } }, '画像只在本机由每日快照汇总（近 4 周需要快照积累；覆盖不足时只呈现有记录的天）；不含标题、不调用 AI、不做人格/效率评分；AI 可见画像会另用经过隐私过滤的汇总。'),
+        ) : null,
+      )
+    }
+
     /* ---------------- settings ---------------- */
 
     function SettingsSection(props) {
@@ -1628,6 +1755,8 @@ window.__ModuleLoader__.load({
               ))
             : h('div', { className: 'dsh-h-faint' }, '搜索当前日期（' + data.date + '）的应用名或窗口标题；只在本地匹配，不调用 AI，结果不会写盘。'),
         ),
+
+        h(PortraitSection, { data }),
 
         h('div', { className: 'dsh-h-foot', style: { paddingTop: 14, marginTop: 16, borderTop: '1px solid ' + C.border } },
           h('div', null, collectorDetail(data)),

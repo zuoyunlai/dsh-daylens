@@ -20,6 +20,7 @@ import { ensureDailyStats } from './lib/snapshots.js'
 import { buildBaseline } from './lib/baseline.js'
 import { readExperimentStore, experimentsForPrompt } from './lib/experiments.js'
 import { createHabitTool } from './lib/agent-tool.js'
+import { buildPortraitNarrativePrompt } from './lib/portrait-narrative.js'
 import { dayKey, addDaysKey, isValidDate } from './lib/dates.js'
 import { createHabitApi, registerHabitRoutes, httpError } from './lib/api.js'
 import * as collectorControl from './lib/collector-control.js'
@@ -282,6 +283,58 @@ export function apply(ctx, config = {}) {
     return task
   }
 
+  let portraitNarrativeRunning = false
+  /** Manual-only optional AI narrative; receives the AI-safe portrait built by the API. */
+  async function runPortraitNarrative({ portrait }) {
+    await ready
+    if (portraitNarrativeRunning) throw httpError(409, '画像叙述正在生成中，请稍候')
+    portraitNarrativeRunning = true
+    try {
+      const llm = optionalService('llm')
+      if (!llm || typeof llm.stream !== 'function') throw httpError(503, '宿主 llm 服务不可用，无法生成画像叙述')
+      const target = resolveTarget()
+      if (!target) throw httpError(503, '没有可用模型（解析不到当前模型选择）')
+      const { settings } = await readEffectiveSettings(dataDir, config)
+      const prompt = buildPortraitNarrativePrompt(portrait)
+      let reasoningEffort
+      try {
+        const info = await llm.resolveModelInfo?.(target.provider, target.model)
+        const efforts = info?.reasoning?.efforts || []
+        if (efforts.length > 0) reasoningEffort = efforts[0].id
+      } catch { /* model info optional */ }
+      const timeoutMs = Math.max(15, Number(settings.llmTimeoutSec) || 150) * 1000
+      const maxRetries = maxRetriesFromConfig(settings.llmMaxRetries)
+      let raw = null
+      let lastError = null
+      for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+        try {
+          raw = await withTimeoutAndAbort((signal) => collectText(llm.stream({
+            provider: target.provider,
+            model: target.model,
+            messages: [userMessage(prompt)],
+            temperature: 0.2,
+            maxTokens: 2500,
+            signal,
+            ...(reasoningEffort ? { reasoningEffort } : {}),
+          })), timeoutMs)
+          lastError = null
+          break
+        } catch (error) {
+          lastError = error
+          const decision = retryDecision(error, attempt, maxRetries)
+          if (!decision.retry) throw error
+          await new Promise((resolve) => setTimeout(resolve, decision.delayMs))
+        }
+      }
+      if (!raw) throw lastError || new Error('LLM 未返回结果')
+      const text = String(raw.text || '').trim()
+      if (!text) throw new Error('模型未返回画像叙述')
+      return { text: text.slice(0, 6000), provider: target.provider, model: target.model }
+    } finally {
+      portraitNarrativeRunning = false
+    }
+  }
+
   let reconcileChain = Promise.resolve()
   function reconcileCollector() {
     reconcileChain = reconcileChain.then(async () => {
@@ -355,7 +408,7 @@ export function apply(ctx, config = {}) {
     }
   }
 
-  const api = createHabitApi({ dataDir, getConfig: () => config, runAnalysis, reconcile: reconcileCollector, runtime })
+  const api = createHabitApi({ dataDir, getConfig: () => config, runAnalysis, reconcile: reconcileCollector, runtime, runPortraitNarrative })
 
   // Optional read-only assistant tool. Registered when the tools service is available; execute()
   // refuses to return data unless the user enabled agentToolsEnabled in the panel/settings.
