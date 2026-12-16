@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "时镜（DayLens）：在本机记录前台窗口使用（应用、标题、时长、空闲），每天由 AI 基于聚合统计与脱敏标题生成日报和改进建议，并在 DSH 右侧栏回看。",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "main": "index.js",
   "icon": "./icon.svg",

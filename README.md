@@ -165,4 +165,9 @@ tests/                  单元测试
 locale/zh.json, en.json 插件管理页标题与描述
 icon.svg                插件图标
 cordis.patch.yml        bundle 补丁
+LICENSE                 MIT 许可证
 ```
+
+## 许可证 / License
+
+本项目采用 [MIT License](./LICENSE) 开源，Copyright (c) 2026 zuoyunlai。
