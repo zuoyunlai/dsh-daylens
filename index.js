@@ -16,6 +16,10 @@ import {
 } from './lib/analyze.js'
 import { autoAnalysisTargets } from './lib/schedule.js'
 import { retryDecision, maxRetriesFromConfig } from './lib/retry.js'
+import { ensureDailyStats } from './lib/snapshots.js'
+import { buildBaseline } from './lib/baseline.js'
+import { readExperimentStore, experimentsForPrompt } from './lib/experiments.js'
+import { createHabitTool } from './lib/agent-tool.js'
 import { dayKey, addDaysKey, isValidDate } from './lib/dates.js'
 import { createHabitApi, registerHabitRoutes, httpError } from './lib/api.js'
 import * as collectorControl from './lib/collector-control.js'
@@ -68,6 +72,9 @@ export const Config = Schema
       reminderMuteApps: Schema.array(Schema.string()).default([...REMINDER_MUTE_APPS_DEFAULT]).description('提醒静音应用：这些应用在前台时不弹提醒（会议/演示用；进程名，忽略大小写与 .exe）。'),
       reminderMutedUntil: Schema.number().default(0).description('临时静音截止时间（毫秒时间戳）；0 = 未静音。面板的“静音 1 小时”会写这个值。'),
       reportNotifyEnabled: Schema.boolean().default(false).description('每天自动生成的日报完成后，发一条 Windows 通知（手动分析不通知）。'),
+      pauseUntil: Schema.number().default(0).description('临时暂停采集的截止毫秒时间戳；0=未暂停。暂停期间采集器继续心跳但不写 raw、不发自提醒，到点自动恢复（不停止采集器、不移除自启）。'),
+      appAliases: Schema.array(Schema.object({ from: Schema.string(), to: Schema.string() })).default([]).description('应用别名：把多个进程入口合并为一个显示名（{from,to}；from 忽略大小写与 .exe）。在排除/隐私规则之后应用，影响聚合、分类、周报与 AI 可见应用统计，不改 raw。'),
+      agentToolsEnabled: Schema.boolean().default(false).description('是否允许 DSH 助手通过只读工具 habit_read 读取电脑习惯数据（day 与 AI 日报同源、已应用隐私过滤；week 仅数值）。默认关闭；面板「AI 与隐私」也可切换。'),
       rawKeepDays: Schema.number().min(0).max(365).default(14).description('原始采样保留天数；0 = 永久保留。日报不会自动删除。'),
       redactLocalReports: Schema.boolean().default(true).description('渲染后的 Markdown 日报也做一次脱敏（URL 参数、邮箱、长 Token）。'),
       redactPatterns: Schema.array(Schema.string()).default([]).description('额外的脱敏正则（全局、忽略大小写），只影响发送给模型和日报的文本，不改写原始采样。'),
@@ -180,7 +187,11 @@ export function apply(ctx, config = {}) {
         await writeAnalysisState(dataDir, stateMap)
 
         try {
-          const { payload } = buildAiContext({ samples, date, settings, fullAgg: agg })
+          let baseline = null
+          try { baseline = await buildBaseline({ dataDir, date, settings }) } catch { baseline = null }
+          const experimentStore = await readExperimentStore(dataDir)
+          const experiments = experimentsForPrompt(experimentStore, { today: date })
+          const { payload } = buildAiContext({ samples, date, settings, fullAgg: agg, baseline, experiments })
           const prompt = buildPrompt(payload)
           let reasoningEffort
           try {
@@ -299,6 +310,8 @@ export function apply(ctx, config = {}) {
       await ready
       if (runtime.initError) return
       const { settings } = await readEffectiveSettings(dataDir, config)
+      // Keep daily snapshots alive before raw cleanup removes old raw files.
+      await ensureDailyStats(dataDir, settings, { today: dayKey(), now: Date.now() }).catch(() => {})
       if (Date.now() - runtime.lastCleanupAt > 3600e3) {
         runtime.lastCleanupAt = Date.now()
         await cleanupRaw(dataDir, settings.rawKeepDays).catch(() => {})
@@ -343,6 +356,24 @@ export function apply(ctx, config = {}) {
   }
 
   const api = createHabitApi({ dataDir, getConfig: () => config, runAnalysis, reconcile: reconcileCollector, runtime })
+
+  // Optional read-only assistant tool. Registered when the tools service is available; execute()
+  // refuses to return data unless the user enabled agentToolsEnabled in the panel/settings.
+  if (typeof ctx.effect === 'function' && typeof ctx.inject === 'function') {
+    try {
+      ctx.effect(() => ctx.inject(['tools'], (injected) => {
+        const tools = injected.get('tools')
+        if (!tools || typeof tools.register !== 'function') return
+        try {
+          const dispose = tools.register(createHabitTool({ dataDir, getConfig: () => config }))
+          return () => { try { if (typeof dispose === 'function') dispose() } catch { /* ignore */ } }
+        } catch (error) {
+          try { console.warn('[dsh-habit] tool registration failed:', (error && error.message) || error) } catch { /* ignore */ }
+          return
+        }
+      }))
+    } catch { /* tools is an optional service */ }
+  }
 
   function startRoutes(webServer) {
     if (runtime.routeReport.ok) return () => {}

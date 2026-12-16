@@ -370,6 +370,11 @@ try {
         }
       }
 
+      $pauseUntil = 0.0
+      if ($null -ne $settings) {
+        try { $pv = [double]$settings.pauseUntil; if ($pv -gt 0) { $pauseUntil = $pv } } catch { }
+      }
+
       $hwnd = [HabitNative]::GetForegroundWindow()
       $title = ''
       $app = ''
@@ -434,6 +439,7 @@ try {
       }
 
       $nowMs = Get-NowMs
+      $pausedNow = ($pauseUntil -gt [double]$nowMs)
       $idleMs = 0
       try { $idleMs = [double][HabitNative]::IdleMs() } catch { $idleMs = 0 }
       $lockedState = -1
@@ -456,7 +462,11 @@ try {
         $idleSince = $null
       }
 
-      if (-not $skipped -and -not $skipNoWindow) {
+      # Temporary pause: keep heartbeating but write no raw sample and clear active/idle state so
+      # reminders do not fire based on paused time. Resumes automatically when pauseUntil passes.
+      if ($pausedNow) { $idleSince = $null }
+
+      if (-not $pausedNow -and -not $skipped -and -not $skipNoWindow) {
         $idleText = 'false'
         if ($isIdle) { $idleText = 'true' }
         $line = '{"v":1,"t":' + $nowMs + ',"app":' + (ConvertTo-HabitJson $app) + ',"title":' + (ConvertTo-HabitJson $title) + ',"idle":' + $idleText
@@ -510,7 +520,7 @@ try {
         $mutedBySetting = ($remMutedUntil -gt [double]$nowMs)
         $quietNow = ($remQuietEnabled -and (Test-ClockWindow $minuteOfDay $remQuietStart $remQuietEnd))
         $blocked = ($mutedBySetting -or $quietNow -or $muteAppHit)
-        $activeNow = ((-not $isIdle) -and (-not $skipNoWindow) -and ($hwnd -ne [System.IntPtr]::Zero))
+        $activeNow = ((-not $pausedNow) -and (-not $isIdle) -and (-not $skipNoWindow) -and ($hwnd -ne [System.IntPtr]::Zero))
 
         # Continuous-activity timer: only active (non-idle, unlocked, foreground) polls count.
         if (-not $activeNow) { $workStreakStart = $null }

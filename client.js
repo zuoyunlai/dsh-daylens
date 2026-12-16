@@ -126,6 +126,22 @@ window.__ModuleLoader__.load({
       'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '.dsh-h-stat-sub{font-size:11px;color:var(--dsh-h-tertiary);margin-top:1px;white-space:nowrap;',
       'overflow:hidden;text-overflow:ellipsis}',
+      /* weekly trend */
+      '.dsh-h-trend{display:flex;align-items:flex-end;gap:8px;height:76px;padding:4px 2px 0}',
+      '.dsh-h-trend-col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;justify-content:flex-end}',
+      '.dsh-h-trend-track{width:100%;max-width:24px;flex:1;min-height:0;display:flex;align-items:flex-end;background:var(--dsh-h-sunken);border-radius:4px;overflow:hidden}',
+      '.dsh-h-trend-fill{width:100%;background:var(--dsh-h-brand);border-radius:4px 4px 0 0;opacity:.85;min-height:2px}',
+      '.dsh-h-trend-fill.is-empty{background:var(--dsh-h-border-strong);opacity:.5}',
+      '.dsh-h-trend-day{font-size:10px;color:var(--dsh-h-tertiary);white-space:nowrap}',
+      '.dsh-h-trend-day.is-active{color:var(--dsh-h-brand);font-weight:600}',
+      '.dsh-h-trend-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}',
+      '.dsh-h-trend-total{font-weight:600}',
+      /* experiment feedback card */
+      '.dsh-h-expcard{border:1px solid var(--dsh-h-border);border-left:2px solid var(--dsh-h-brand);border-radius:0 8px 8px 0;',
+      'padding:9px 11px;background:var(--dsh-h-sunken);display:flex;flex-direction:column;gap:8px;margin-top:14px}',
+      '.dsh-h-expcard-label{font-size:11px;font-weight:700;color:var(--dsh-h-brand)}',
+      '.dsh-h-expcard-item{display:flex;flex-direction:column;gap:5px}',
+      '.dsh-h-expcard-text{font-size:13px;line-height:1.6;overflow-wrap:anywhere}',
       /* sections */
       '.dsh-h-section{display:flex;flex-direction:column;gap:9px;min-width:0;padding-top:16px;margin-top:16px;',
       'border-top:1px solid var(--dsh-h-border)}',
@@ -300,6 +316,12 @@ window.__ModuleLoader__.load({
       if (Number.isNaN(d.getTime())) return ''
       return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + fmtClock(ms)
     }
+    function fmtBytes(bytes) {
+      const n = Number(bytes) || 0
+      if (n < 1024) return n + ' B'
+      if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB'
+      return (n / 1024 / 1024).toFixed(1) + ' MB'
+    }
     function addDayKey(key, delta) {
       const p = String(key).split('-').map(Number)
       const d = new Date(p[0], p[1] - 1, p[2] + delta)
@@ -308,6 +330,9 @@ window.__ModuleLoader__.load({
     function splitLines(text) {
       return String(text || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
     }
+    function escapeRegExp(value) {
+      return String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    }
     function parseJsonArrayText(text, label) {
       let value
       try { value = JSON.parse(String(text || '[]')) } catch (e) {
@@ -315,6 +340,18 @@ window.__ModuleLoader__.load({
       }
       if (!Array.isArray(value)) throw new Error(label + ' 必须是 JSON 数组')
       return value
+    }
+    function parseAppAliasesText(text) {
+      const out = []
+      for (const line of splitLines(text)) {
+        const idx = line.indexOf('=>')
+        if (idx < 0) throw new Error('应用别名格式应为「原进程名 => 显示名」：' + line)
+        const from = line.slice(0, idx).trim()
+        const to = line.slice(idx + 2).trim()
+        if (!from || !to) throw new Error('应用别名两侧都不能为空：' + line)
+        out.push({ from, to })
+      }
+      return out
     }
     function pickDraft(settings) {
       const s = settings || {}
@@ -341,12 +378,16 @@ window.__ModuleLoader__.load({
         reminderMuteAppsText: (Array.isArray(s.reminderMuteApps) ? s.reminderMuteApps : []).join('\n'),
         reminderMutedUntil: Number(s.reminderMutedUntil) || 0,
         reportNotifyEnabled: s.reportNotifyEnabled === true,
+        pauseUntil: Number(s.pauseUntil) || 0,
+        appAliasesText: (Array.isArray(s.appAliases) ? s.appAliases : []).map((a) => (a && a.from ? a.from + ' => ' + a.to : '')).filter(Boolean).join('\n'),
+        agentToolsEnabled: s.agentToolsEnabled === true,
       }
     }
     function collectorStatus(ov) {
       const c = ov.collector || {}
       const s = ov.settings || {}
       if (s.enabled === false) return { text: '已暂停', tone: 'muted' }
+      if (Number(s.pauseUntil) > (Number(ov.now) || Date.now())) return { text: '临时暂停', tone: 'muted' }
       if (!c.supported) return { text: '仅支持 Windows', tone: 'warn' }
       if (c.alive) return { text: '采集中', tone: 'ok' }
       if (c.sync && c.sync.ok === false) return { text: '采集器未启动', tone: 'error' }
@@ -357,6 +398,10 @@ window.__ModuleLoader__.load({
       const c = ov.collector || {}
       if (!c.supported) return '采集器目前只支持 Windows 桌面端。'
       if (ov.settings.enabled === false) return '采集已暂停：采集器已停止，开机自启已移除。'
+      const pauseUntil = Number(ov.settings.pauseUntil) || 0
+      if (pauseUntil > (Number(ov.now) || Date.now())) {
+        return '采集已临时暂停至 ' + fmtDateTime(pauseUntil) + '；到时自动恢复（不停止采集器）。'
+      }
       const bits = []
       if (c.alive) {
         bits.push('采集器运行中')
@@ -553,6 +598,64 @@ window.__ModuleLoader__.load({
       )))
     }
 
+    /* ---------------- local weekly trend (no AI) ---------------- */
+
+    function WeeklyTrend(props) {
+      const weekly = props.weekly
+      const days = weekly && Array.isArray(weekly.days) ? weekly.days : []
+      if (!weekly || days.length === 0) return null
+      const cur = weekly.current || {}
+      const deltas = weekly.delta || {}
+      const hasAny = Number(cur.daysWithData) > 0
+      const max = Math.max(1, ...days.map((d) => Number(d.activeMs) || 0))
+      const pct = deltas.activePct
+      const deltaText = pct == null ? null : (pct === 0 ? '持平' : (pct > 0 ? '▲ ' : '▼ ') + Math.abs(pct) + '%')
+      return h(Section, { title: '近 7 天趋势', meta: '本机 · 不含 AI' },
+        !hasAny
+          ? h('div', { className: 'dsh-h-faint' }, '最近 7 天还没有可用数据。')
+          : h(React.Fragment, null,
+              h('div', { className: 'dsh-h-trend' }, days.map((d) => {
+                const height = Math.max(2, Math.round((Math.max(0, Number(d.activeMs) || 0) / max) * 100))
+                const label = String(d.date || '').slice(5)
+                return h('div', {
+                  key: 'trend-' + d.date,
+                  className: 'dsh-h-trend-col',
+                  title: label + ' · ' + fmtDur(d.activeMs) + (d.switches ? ' · ' + d.switches + ' 次切换' : '') + (d.hasData ? '' : ' · 无数据'),
+                },
+                  h('div', { className: 'dsh-h-trend-track' }, h('div', { className: 'dsh-h-trend-fill' + (d.hasData ? '' : ' is-empty'), style: { height: d.hasData ? height + '%' : '2px' } })),
+                  h('div', { className: 'dsh-h-trend-day' + (d.date === props.selectedDate ? ' is-active' : '') }, label),
+                )
+              })),
+              h('div', { className: 'dsh-h-trend-summary' },
+                h('span', { className: 'dsh-h-trend-total' }, '近 7 天 ' + fmtDur(cur.totalActiveMs || 0)),
+                h('span', { style: { color: C.secondary } }, '日均 ' + fmtDur(cur.averageActiveMs || 0)),
+                deltaText ? h('span', { style: { color: C.secondary } }, '较前 7 天 ' + deltaText) : null,
+              ),
+              weekly.busiestDay ? h('div', { className: 'dsh-h-faint' }, '最活跃：' + String(weekly.busiestDay.date).slice(5) + ' · ' + fmtDur(weekly.busiestDay.activeMs) + ' · ' + (weekly.busiestDay.switches || 0) + ' 次切换') : null,
+              h('div', { className: 'dsh-h-faint' }, '基于每日聚合快照（raw 轮转后仍保留）；只在本机统计，不进入 AI。'),
+            ),
+      )
+    }
+
+    /* ---------------- experiment feedback card ---------------- */
+
+    function ExperimentCard(props) {
+      const due = props.experiments && Array.isArray(props.experiments.due) ? props.experiments.due : []
+      if (due.length === 0) return null
+      return h('div', { className: 'dsh-h-expcard' },
+        h('div', { className: 'dsh-h-expcard-label' }, '小实验待反馈'),
+        due.map((it) => h('div', { key: 'exp-' + it.id, className: 'dsh-h-expcard-item' },
+          h('div', { className: 'dsh-h-faint' }, (it.targetDate === props.today ? '今天' : String(it.targetDate).slice(5)) + ' 的小实验 · 昨天日报里答应的'),
+          h('div', { className: 'dsh-h-expcard-text' }, it.text),
+          h('div', { className: 'dsh-h-actions' },
+            h(Button, { variant: 'quiet', onClick: () => props.onResolve(it.id, 'tried'), disabled: Boolean(props.busy) }, '试了'),
+            h(Button, { variant: 'quiet', onClick: () => props.onResolve(it.id, 'skipped'), disabled: Boolean(props.busy) }, '没试'),
+            h(Button, { variant: 'quiet', onClick: () => props.onResolve(it.id, 'later'), disabled: Boolean(props.busy) }, '改天'),
+          ),
+        )),
+      )
+    }
+
     /* ---------------- AI report ---------------- */
 
     function ReportBlock(props) {
@@ -562,6 +665,9 @@ window.__ModuleLoader__.load({
       const suggestions = Array.isArray(rep.suggestions) ? rep.suggestions : []
       const focus = Array.isArray(rep.focusBlocks) ? rep.focusBlocks : []
       const distractions = Array.isArray(rep.distractions) ? rep.distractions : []
+      const adopted = props.experiments && Array.isArray(props.experiments.recent)
+        ? props.experiments.recent.find((it) => it.sourceDate === data.date)
+        : null
       return h('div', { className: 'dsh-h-wrap', style: { display: 'flex', flexDirection: 'column', gap: 10 } },
         h('div', { className: 'dsh-h-summary' }, rep.summary || ''),
         suggestions.map((s, i) => h('div', { key: 'sug-' + i, className: 'dsh-h-sug' },
@@ -575,6 +681,17 @@ window.__ModuleLoader__.load({
         rep.tomorrowExperiment ? h('div', { className: 'dsh-h-experiment' },
           h('div', { className: 'dsh-h-experiment-label' }, '明天试一件事'),
           h('div', { className: 'dsh-h-wrap' }, rep.tomorrowExperiment),
+          h('div', { className: 'dsh-h-actions', style: { marginTop: 4 } },
+            adopted
+              ? h('span', { className: 'dsh-h-faint' }, adopted.status === 'tried' ? '已反馈：试了'
+                : adopted.status === 'skipped' ? '已反馈：没试'
+                  : '已设为小实验（' + String(adopted.targetDate).slice(5) + ' 反馈）')
+              : h(Button, {
+                  variant: 'quiet',
+                  onClick: () => props.onAdoptExperiment(rep.tomorrowExperiment),
+                  disabled: Boolean(props.experimentBusy),
+                }, data.date === data.today ? '设为明天的小实验' : '设为次日的小实验'),
+          ),
         ) : null,
         (focus.length > 0 || distractions.length > 0 || data.report.markdown) ? h('details', {
           className: 'dsh-h-subdetails',
@@ -672,6 +789,9 @@ window.__ModuleLoader__.load({
           onToggleDetails: props.onToggleDetails,
           onCopy: props.onCopy,
           copied: props.copied,
+          experiments: props.experiments,
+          onAdoptExperiment: props.onAdoptExperiment,
+          experimentBusy: props.experimentBusy,
         }) : null,
         h(PreviewPanel, {
           preview: props.preview,
@@ -680,6 +800,100 @@ window.__ModuleLoader__.load({
           onOpen: props.onOpenPreview,
           onReload: props.onReloadPreview,
         }),
+      )
+    }
+
+    /* ---------------- classification workbench ---------------- */
+
+    function CategoryWorkbench(props) {
+      const data = props.data
+      const draft = props.draft
+      const applyDraft = props.applyDraft
+      const apps = data.aggregation && Array.isArray(data.aggregation.uncategorizedApps) ? data.aggregation.uncategorizedApps.slice(0, 6) : []
+      const [selectedApp, setSelectedApp] = useState(apps.length ? apps[0].app : '')
+      const [name, setName] = useState('')
+      const [regex, setRegex] = useState(apps.length ? '^' + escapeRegExp(apps[0].app) + '$' : '')
+      const [preview, setPreview] = useState(null)
+      const [error, setError] = useState('')
+      const [hint, setHint] = useState('')
+      const [busy, setBusy] = useState(false)
+      useEffect(() => {
+        const list = data.aggregation && Array.isArray(data.aggregation.uncategorizedApps) ? data.aggregation.uncategorizedApps.slice(0, 6) : []
+        if (list.length === 0) { setSelectedApp(''); setRegex(''); setPreview(null); return }
+        if (!list.some((a) => a.app === selectedApp)) {
+          setSelectedApp(list[0].app)
+          setRegex('^' + escapeRegExp(list[0].app) + '$')
+          setPreview(null)
+        }
+      }, [data.date, apps.length])
+      if (apps.length === 0) {
+        return h('div', { className: 'dsh-h-faint' }, '今天没有未分类活动（按当前规则）——无需补充规则。')
+      }
+      const uncat = (data.aggregation.categories || []).find((c) => c.uncategorized)
+      const uncatMs = uncat ? uncat.activeMs : 0
+      const uncatShare = uncat ? uncat.share : 0
+      const currentApps = data.aggregation.uncategorizedApps.slice(0, 6)
+      function selectApp(app) {
+        setSelectedApp(app)
+        setRegex('^' + escapeRegExp(app) + '$')
+        setPreview(null); setError(''); setHint('')
+      }
+      async function handlePreview() {
+        if (busy) return
+        const cleanName = String(name || '').trim()
+        const cleanRegex = String(regex || '').trim()
+        if (!cleanName || !cleanRegex) { setError('请填写分类名与正则表达式'); return }
+        setBusy(true); setError(''); setHint('')
+        try {
+          const current = parseJsonArrayText(draft.categoriesText, '分类规则')
+          const res = await postJson('/categories/preview', { date: data.date, categories: [...current, { name: cleanName, regex: cleanRegex }] })
+          setPreview(res)
+        } catch (e) {
+          setPreview(null); setError(String((e && e.message) || e))
+        } finally { setBusy(false) }
+      }
+      function handleAddRule() {
+        const cleanName = String(name || '').trim()
+        const cleanRegex = String(regex || '').trim()
+        if (!cleanName || !cleanRegex) { setError('请填写分类名与正则表达式'); return }
+        try {
+          const current = parseJsonArrayText(draft.categoriesText, '分类规则')
+          if (current.some((r) => r && r.name === cleanName && r.regex === cleanRegex)) { setHint('这条规则已经在草稿里了'); return }
+          applyDraft({ categoriesText: JSON.stringify([...current, { name: cleanName, regex: cleanRegex }], null, 2) })
+          setHint('已加入分类规则草稿 —— 点下方「保存设置」后生效')
+          setError('')
+        } catch (e) { setError(String((e && e.message) || e)) }
+      }
+      return h('div', { className: 'dsh-h-expcard' },
+        h('div', { className: 'dsh-h-expcard-label' }, '分类规则工作台 · 未分类 Top 应用（' + data.date + '）'),
+        h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 6 } }, currentApps.map((a) => h(Button, {
+          key: 'wb-' + a.app, variant: a.app === selectedApp ? 'primary' : 'quiet', onClick: () => selectApp(a.app),
+          style: { padding: '2px 8px', fontSize: 11.5 },
+        }, a.app + ' · ' + fmtDur(a.activeMs)))),
+        h('div', { className: 'dsh-h-faint' }, '当前未分类 ' + fmtDur(uncatMs) + '（' + Math.round((uncatShare || 0) * 100) + '%）；选中应用后填写分类名并试算，结果只在当前日期回放、不会调用 AI。'),
+        h(Field, {
+          label: '新分类名（用 > 分层，例如 工作 > 开发）',
+          control: h('input', { className: 'dsh-h-input', value: name, placeholder: '工作 > 开发', onChange: (e) => setName(e.target.value) }),
+        }),
+        h(Field, {
+          label: '匹配正则（忽略大小写，匹配应用名或标题）',
+          control: h('input', { className: 'dsh-h-input dsh-h-mono-input', value: regex, spellCheck: false, onChange: (e) => setRegex(e.target.value) }),
+        }),
+        preview ? h('div', { className: 'dsh-h-empty' },
+          h('div', { style: { fontWeight: 600 } }, '试算结果（未保存）'),
+          h('div', { className: 'dsh-h-faint' }, '未分类：' + fmtDur(preview.before.uncategorizedMs) + ' → ' + fmtDur(preview.after.uncategorizedMs)
+            + (preview.diff && preview.diff.uncategorizedDeltaMs < 0 ? '（-' + fmtDur(-preview.diff.uncategorizedDeltaMs) + '）' : '')),
+          ...(preview.diff && Array.isArray(preview.diff.changes) ? preview.diff.changes.slice(0, 5) : []).map((ch) => h('div', {
+            key: 'wbch-' + ch.name, className: 'dsh-h-wrap', style: { fontSize: 11.5 },
+          }, ch.name + '：' + fmtDur(ch.beforeMs) + ' → ' + fmtDur(ch.afterMs))),
+        ) : null,
+        error ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, error) : null,
+        hint ? h('div', { className: 'dsh-h-faint' }, hint) : null,
+        h('div', { className: 'dsh-h-actions' },
+          h(Button, { variant: 'quiet', onClick: handlePreview, disabled: busy || !selectedApp }, busy ? '试算中…' : '试算效果'),
+          h(Button, { variant: 'quiet', onClick: handleAddRule, disabled: busy || !selectedApp }, '加入规则草稿'),
+        ),
+        h('div', { className: 'dsh-h-faint' }, '加入草稿后仍需点下方「保存设置」；保存时校验正则，无效规则会被拒绝。'),
       )
     }
 
@@ -699,6 +913,10 @@ window.__ModuleLoader__.load({
         ? '最近一次提醒：' + lastKindLabel + ' · ' + fmtDateTime(rs.lastAttemptAt) + (rs.lastError ? '（发送失败：' + rs.lastError + '）' : '')
         : '还没有发送过提醒'
       const collectorAlive = Boolean(data.collector && data.collector.alive) && data.settings.enabled !== false
+      const pauseUntilValue = draft ? (Number(draft.pauseUntil) || 0) : 0
+      const pauseNow = pauseUntilValue > (Number(data.now) || Date.now())
+      const storage = data.storage || {}
+      const [confirmClear, setConfirmClear] = useState('')
       return h('details', { className: 'dsh-h-details' },
         h('summary', null, '采集与隐私设置'),
         draft ? h('div', { className: 'dsh-h-settings' },
@@ -735,6 +953,13 @@ window.__ModuleLoader__.load({
                 onChange: (e) => applyDraft({ analysisTime: e.target.value || '22:00' }),
               }),
             }),
+            h('div', { className: 'dsh-h-actions' },
+              pauseNow
+                ? h(Button, { variant: 'quiet', onClick: () => props.onPauseCollection(0), disabled: props.saving }, '恢复采集')
+                : h(Button, { variant: 'quiet', onClick: () => props.onPauseCollection(30), disabled: props.saving }, '暂停采集 30 分钟'),
+              !pauseNow ? h(Button, { variant: 'quiet', onClick: () => props.onPauseCollection(60), disabled: props.saving }, '暂停采集 1 小时') : null,
+              h('span', { className: 'dsh-h-faint' }, pauseNow ? '已暂停至 ' + fmtDateTime(pauseUntilValue) : '临时暂停不停止采集器，只暂停写原始记录与自动提醒'),
+            ),
           ),
 
           h('div', { className: 'dsh-h-group' },
@@ -762,6 +987,12 @@ window.__ModuleLoader__.load({
               desc: '勾选后，未命中任何分类规则的样本在送入 AI 前被剔除；本地面板仍可见。',
               checked: draft.aiExcludeUncategorized,
               onChange: (v) => applyDraft({ aiExcludeUncategorized: v }),
+            }),
+            h(SwitchRow, {
+              title: '允许 DSH 助手读取习惯数据',
+              desc: '只读工具 habit_read：day 返回与 AI 日报同源且已按上方隐私设置过滤的上下文，week 仅返回数值摘要；默认关闭，不修改任何数据。',
+              checked: draft.agentToolsEnabled,
+              onChange: (v) => applyDraft({ agentToolsEnabled: v }),
             }),
           ),
 
@@ -878,6 +1109,19 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'dsh-h-faint' }, '保存时校验正则；无效规则会被拒绝'),
               ),
             }),
+            h(CategoryWorkbench, { data, draft, applyDraft }),
+            h(Field, {
+              label: '应用别名（每行一条：原进程名 => 显示名；忽略大小写与 .exe；用于合并多个入口）',
+              control: h('textarea', {
+                rows: 3,
+                className: 'dsh-h-textarea',
+                value: draft.appAliasesText,
+                spellCheck: false,
+                placeholder: 'claude => Claude Code',
+                onChange: (e) => applyDraft({ appAliasesText: e.target.value }),
+              }),
+              hint: '在排除/隐私规则之后应用：合并应用排行、片段、分类匹配、周报与 AI 可见应用统计；不改写 raw。示例：Claude CLI => Claude Code',
+            }),
             h(Field, {
               label: '排除的应用（每行一个进程名，忽略大小写与 .exe；命中不写入）',
               control: h('textarea', {
@@ -909,6 +1153,25 @@ window.__ModuleLoader__.load({
               }),
               hint: 'drop = 整条不记录；redact = 把命中的字段替换为 replacement（默认「已隐藏」）并保留应用/时长。示例：[{"pattern":"银行|网银","field":"title","action":"redact","replacement":"[已隐藏]"}]。新规则对采集即时生效，也会在读聚合时重新过滤旧原始数据；磁盘上的旧 JSONL 文件要等保留期轮转或手动清理才会消失。',
             }),
+          ),
+
+          h('div', { className: 'dsh-h-group' },
+            h('div', { className: 'dsh-h-group-title' }, '数据管理'),
+            h('div', { className: 'dsh-h-faint' }, '原始记录 ' + (storage.rawFiles || 0) + ' 个文件 · ' + fmtBytes(storage.rawBytes) + '；日报 ' + (storage.reportFiles || 0) + ' 个 · ' + fmtBytes(storage.reportBytes) + '；每日快照 ' + (storage.snapshotDays || 0) + ' 天'),
+            h('div', { className: 'dsh-h-actions' },
+              h(Button, { variant: 'quiet', onClick: () => props.onExport('settings'), disabled: Boolean(props.exportBusy) }, props.exportBusy === 'settings' ? '导出中…' : '导出设置 JSON'),
+              h(Button, { variant: 'quiet', onClick: () => props.onExport('reports'), disabled: Boolean(props.exportBusy) }, props.exportBusy === 'reports' ? '导出中…' : '导出全部日报 JSON'),
+            ),
+            h('div', { className: 'dsh-h-actions' },
+              confirmClear === 'today'
+                ? h(Button, { variant: 'primary', onClick: () => { props.onClearRaw('today'); setConfirmClear('') }, disabled: Boolean(props.clearBusy) }, props.clearBusy === 'today' ? '清理中…' : '再点一次确认删除今日原始记录')
+                : h(Button, { variant: 'quiet', onClick: () => setConfirmClear('today'), disabled: Boolean(props.clearBusy) }, '删除今日原始记录'),
+              confirmClear === 'all'
+                ? h(Button, { variant: 'primary', onClick: () => { props.onClearRaw('all'); setConfirmClear('') }, disabled: Boolean(props.clearBusy) }, props.clearBusy === 'all' ? '清理中…' : '再点一次确认删除全部原始记录')
+                : h(Button, { variant: 'quiet', onClick: () => setConfirmClear('all'), disabled: Boolean(props.clearBusy) }, '删除全部原始记录'),
+              confirmClear ? h(Button, { variant: 'quiet', onClick: () => setConfirmClear(''), disabled: Boolean(props.clearBusy) }, '取消') : null,
+            ),
+            h('div', { className: 'dsh-h-faint' }, '删除只针对 raw/YYYY-MM-DD.jsonl 原始采样；日报、每日快照、设置与提醒状态都不会被删除。删除不可撤销，需要点两次确认。'),
           ),
 
           (diag.initError || diag.tickError || diag.syncError)
@@ -953,6 +1216,13 @@ window.__ModuleLoader__.load({
       const [previewLoading, setPreviewLoading] = useState(false)
       const [previewError, setPreviewError] = useState('')
       const [reminderTesting, setReminderTesting] = useState(false)
+      const [experimentBusy, setExperimentBusy] = useState(false)
+      const [exportBusy, setExportBusy] = useState('')
+      const [clearBusy, setClearBusy] = useState('')
+      const [searchQuery, setSearchQuery] = useState('')
+      const [searchResults, setSearchResults] = useState(null)
+      const [searchError, setSearchError] = useState('')
+      const [searchBusy, setSearchBusy] = useState(false)
       const dateRef = useRef(null)
       const loadedOnceRef = useRef(false)
       dateRef.current = selectedDate
@@ -995,6 +1265,9 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         setPreview(null)
         setPreviewError('')
+        setSearchQuery('')
+        setSearchResults(null)
+        setSearchError('')
       }, [activeDateKey])
 
       const flash = useCallback((msg) => {
@@ -1044,6 +1317,9 @@ window.__ModuleLoader__.load({
             reminderMuteApps: splitLines(draft.reminderMuteAppsText),
             reminderMutedUntil: Number(draft.reminderMutedUntil) || 0,
             reportNotifyEnabled: Boolean(draft.reportNotifyEnabled),
+            pauseUntil: Number(draft.pauseUntil) || 0,
+            appAliases: parseAppAliasesText(draft.appAliasesText),
+            agentToolsEnabled: Boolean(draft.agentToolsEnabled),
           })
           setDraft(pickDraft(res.settings))
           setPreview(null)
@@ -1071,6 +1347,88 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function handleAdoptExperiment(text) {
+        if (!data || experimentBusy) return
+        setExperimentBusy(true); setActionError(''); setNotice('')
+        try {
+          const res = await postJson('/experiments/adopt', { text, sourceDate: data.date })
+          flash(res.duplicate ? '这个小实验已经采纳过了' : '已设为小实验，次日会提醒你反馈')
+          await load(data.date, true)
+        } catch (e) {
+          setActionError(String((e && e.message) || e))
+        } finally {
+          setExperimentBusy(false)
+        }
+      }
+
+      async function handleResolveExperiment(id, result) {
+        if (!data || experimentBusy) return
+        setExperimentBusy(true); setActionError(''); setNotice('')
+        try {
+          await postJson('/experiments/resolve', { id, result })
+          flash(result === 'tried' ? '已记录：试了' : result === 'skipped' ? '已记录：没试' : '已改到明天')
+          await load(data.date, true)
+        } catch (e) {
+          setActionError(String((e && e.message) || e))
+        } finally {
+          setExperimentBusy(false)
+        }
+      }
+
+      async function handlePauseCollection(minutes) {
+        if (!data || saving) return
+        const until = minutes > 0 ? Date.now() + Number(minutes) * 60000 : 0
+        setSaving(true); setActionError(''); setNotice('')
+        try {
+          const res = await postJson('/settings', { pauseUntil: until })
+          setDraft((prev) => prev ? Object.assign({}, prev, { pauseUntil: res.settings.pauseUntil }) : pickDraft(res.settings))
+          flash(until > 0 ? '采集已临时暂停至 ' + fmtDateTime(until) + '，到时自动恢复' : '已恢复采集')
+          await load(data.date, true)
+        } catch (e) {
+          setActionError(String((e && e.message) || e))
+          try { await load(data.date, true) } catch (ignore) { /* ignore */ }
+        } finally {
+          setSaving(false)
+        }
+      }
+
+      async function handleExport(kind) {
+        if (!data || exportBusy) return
+        setExportBusy(kind); setActionError(''); setNotice('')
+        try {
+          const res = await request('/data/export?kind=' + encodeURIComponent(kind))
+          const blob = new Blob([JSON.stringify(res, null, 2)], { type: 'application/json' })
+          if (!URL.createObjectURL) throw new Error('当前环境不支持下载')
+          const url = URL.createObjectURL(blob)
+          const a = document.createElement('a')
+          a.href = url
+          a.download = 'dsh-habit-' + (kind === 'reports' ? 'reports' : 'settings') + '-' + (data.today || data.date || '') + '.json'
+          document.body.appendChild(a)
+          a.click()
+          a.remove()
+          setTimeout(() => { try { URL.revokeObjectURL(url) } catch (ignore) { /* ignore */ } }, 1000)
+          flash(kind === 'reports' ? '已开始下载全部日报 JSON（共 ' + (res.count || 0) + ' 份）' : '已开始下载设置 JSON')
+        } catch (e) {
+          setActionError('导出失败：' + String((e && e.message) || e))
+        } finally {
+          setExportBusy('')
+        }
+      }
+
+      async function handleClearRaw(scope) {
+        if (!data || clearBusy) return
+        setClearBusy(scope); setActionError(''); setNotice('')
+        try {
+          const res = await postJson('/data/clear-raw', { scope })
+          flash(res.count > 0 ? '已删除 ' + res.count + ' 个原始记录文件（日报 / 快照 / 设置保留）' : '没有可删除的原始记录')
+          await load(data.date, true)
+        } catch (e) {
+          setActionError(String((e && e.message) || e))
+        } finally {
+          setClearBusy('')
+        }
+      }
+
       async function handleMuteReminders(kind) {
         if (!data || saving) return
         let until = 0
@@ -1092,6 +1450,22 @@ window.__ModuleLoader__.load({
           try { await load(data.date, true) } catch (ignore) { /* ignore */ }
         } finally {
           setSaving(false)
+        }
+      }
+
+      async function handleSearch(event) {
+        if (event && typeof event.preventDefault === 'function') event.preventDefault()
+        if (!data || searchBusy) return
+        const q = String(searchQuery || '').trim()
+        if (!q) { setSearchResults(null); setSearchError(''); return }
+        setSearchBusy(true); setSearchError('')
+        try {
+          const res = await request('/search?date=' + encodeURIComponent(data.date) + '&q=' + encodeURIComponent(q))
+          setSearchResults(res)
+        } catch (e) {
+          setSearchResults(null); setSearchError(String((e && e.message) || e))
+        } finally {
+          setSearchBusy(false)
         }
       }
 
@@ -1151,6 +1525,7 @@ window.__ModuleLoader__.load({
       const applyDraft = (patch) => setDraft(Object.assign({}, draft, patch))
       const settingsDirty = draft && JSON.stringify(draft) !== JSON.stringify(pickDraft(settings))
       const diag = data.diagnostics || {}
+      const pausedNow = Number(settings.pauseUntil) > (Number(data.now) || Date.now())
 
       return h('div', { className: ROOT_CLASS },
         styleTag,
@@ -1166,11 +1541,21 @@ window.__ModuleLoader__.load({
           onPick: (value) => { setNotice(''); setActionError(''); setSelectedDate(value) },
           onToday: () => { setNotice(''); setActionError(''); setSelectedDate(data.today) },
         }),
+        pausedNow ? h('div', { className: 'dsh-h-banner', style: { marginTop: 10, borderColor: 'var(--dsh-h-warn)' } }, '采集临时暂停至 ' + fmtDateTime(settings.pauseUntil) + '（不写原始记录、自动提醒暂停；到时自动恢复）') : null,
         loadError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', style: { marginTop: 10 } }, '刷新失败：' + loadError) : null,
         actionError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', style: { marginTop: 10 } }, actionError) : null,
         notice ? h('div', { className: 'dsh-h-banner', style: { marginTop: 10 } }, notice) : null,
 
         h(StatGrid, { agg }),
+
+        h(WeeklyTrend, { weekly: data.weekly, selectedDate: data.date }),
+
+        h(ExperimentCard, {
+          experiments: data.experiments,
+          today: data.today,
+          onResolve: handleResolveExperiment,
+          busy: experimentBusy,
+        }),
 
         h(ReportSection, {
           data,
@@ -1184,6 +1569,9 @@ window.__ModuleLoader__.load({
           onToggleDetails: (e) => setDetailsOpen(Boolean(e.currentTarget && e.currentTarget.open)),
           onCopy: handleCopy,
           copied,
+          experiments: data.experiments,
+          onAdoptExperiment: handleAdoptExperiment,
+          experimentBusy,
           preview,
           previewLoading,
           previewError,
@@ -1213,6 +1601,34 @@ window.__ModuleLoader__.load({
           agg.topSegments && agg.topSegments.length ? h('div', { className: 'dsh-h-faint' }, '按停留时长取前 12 段，标题仅显示在本机面板。') : null,
         ),
 
+        h(Section, { title: '搜索活动', meta: '仅本机 · 不调用 AI' },
+          h('form', { className: 'dsh-h-actions', onSubmit: handleSearch, style: { gap: 6 } },
+            h('input', {
+              type: 'search', className: 'dsh-h-input', style: { flex: '1 1 160px', minWidth: 0 },
+              placeholder: '搜索应用或标题关键词（例如 代码）', value: searchQuery,
+              'aria-label': '搜索活动', onChange: (e) => setSearchQuery(e.target.value),
+            }),
+            h('button', { type: 'submit', className: 'dsh-h-btn', disabled: searchBusy || !String(searchQuery || '').trim() }, searchBusy ? '搜索中…' : '搜索'),
+          ),
+          searchError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, '搜索失败：' + searchError) : null,
+          searchResults ? (searchResults.matches.length === 0
+            ? h('div', { className: 'dsh-h-faint' }, '没有匹配的活动（已被排除或被隐私规则 drop 的内容不会被搜到）。')
+            : h('div', null,
+                h('div', { className: 'dsh-h-faint' }, '匹配 ' + searchResults.totalMatches + ' 段 · 共约 ' + fmtDur(searchResults.totalActiveMs) + (searchResults.totalMatches > searchResults.matches.length ? ' · 显示前 ' + searchResults.matches.length + ' 段' : '')),
+                h('div', { className: 'dsh-h-segs', style: { marginTop: 6 } }, searchResults.matches.map((m, i) => h('div', { key: 'sr-' + m.start + '-' + i, className: 'dsh-h-seg' },
+                  h('div', { className: 'dsh-h-seg-time' }, fmtClock(m.start) + '–' + fmtClock(m.end)),
+                  h('div', { className: 'dsh-h-seg-body' },
+                    h('div', { className: 'dsh-h-seg-head' },
+                      h('span', { className: 'dsh-h-seg-app', title: m.app }, m.app),
+                      h('span', { className: 'dsh-h-seg-dur' }, fmtDur(m.activeMs)),
+                    ),
+                    m.title ? h('div', { className: 'dsh-h-seg-title', title: m.title }, m.title) : null,
+                  ),
+                ))),
+              ))
+            : h('div', { className: 'dsh-h-faint' }, '搜索当前日期（' + data.date + '）的应用名或窗口标题；只在本地匹配，不调用 AI，结果不会写盘。'),
+        ),
+
         h('div', { className: 'dsh-h-foot', style: { paddingTop: 14, marginTop: 16, borderTop: '1px solid ' + C.border } },
           h('div', null, collectorDetail(data)),
           data.collector && data.collector.sync && data.collector.sync.ok === false
@@ -1231,6 +1647,11 @@ window.__ModuleLoader__.load({
           reminderTesting,
           onTestReminder: handleTestReminder,
           onMuteReminders: handleMuteReminders,
+          onPauseCollection: handlePauseCollection,
+          onExport: handleExport,
+          exportBusy,
+          onClearRaw: handleClearRaw,
+          clearBusy,
           onSave: handleSaveSettings,
           onRevert: (s) => setDraft(pickDraft(s)),
           onClearMessages: () => { setActionError(''); setNotice('') },
