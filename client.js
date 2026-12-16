@@ -1,6 +1,6 @@
 /* dsh-habit Client half: right-sidebar "时镜 / DayLens" panel. No build step; loaded by the DSH client module loader. */
 window.__ModuleLoader__.load({
-  id: 'dsh-habit',
+  id: 'dsh-daylens',
   factory(require) {
     'use strict'
     const React = require('react')
@@ -3670,7 +3670,7 @@ window.__ModuleLoader__.load({
 
     const Body = () => { useLang(); return h(Boundary, null, h(Panel)) }
     const TabTitle = () => { useLang(); return h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 6 } }, h(HabitIcon, { size: 16 }), h('span', { style: { fontSize: 12 } }, tr('时镜'))) }
-    const TAB_ID = 'dsh-habit'
+    const TAB_ID = 'dsh-daylens'
 
     return {
       inject: ['slots', 'sidebarRightTabs', 'sidebarRight', 'locale'],

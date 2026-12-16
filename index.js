@@ -26,7 +26,7 @@ import { createHabitApi, registerHabitRoutes, httpError } from './lib/api.js'
 import * as collectorControl from './lib/collector-control.js'
 
 /** Keep the same id as cordis.patch.yml. */
-export const name = 'dsh-habit'
+export const name = 'dsh-daylens'
 
 function loadSchema() {
   const candidates = []

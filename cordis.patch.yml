@@ -1,6 +1,7 @@
-# dsh-habit · bundle patch
-# 行 id 与包名一致；Client 半边（右侧栏「时镜」面板）由 package.json 的 dsh.client 段携带。
+# dsh-daylens · bundle patch
+# 行 id 与 npm 包名一致；Client 半边（右侧栏「时镜」面板）由 package.json 的 dsh.client 段携带。
+# 数据目录、本机 API 路由与历史标识仍保留 dsh-habit 以兼容已有安装与数据。
 - insert:
-    - id: dsh-habit
-      name: 'dsh-habit'
+    - id: dsh-daylens
+      name: 'dsh-daylens'
       config: {}

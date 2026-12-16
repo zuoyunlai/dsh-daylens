@@ -1,4 +1,4 @@
-# dsh-habit · 时镜 DayLens
+# dsh-daylens · 时镜 DayLens（npm 包名 `dsh-daylens`）
 
 > **时镜 / DayLens** —— 时间去向与行为画像，一面照见时间花在哪里的镜子。
 
@@ -37,7 +37,7 @@
 
 ## 安装与启用
 
-推荐在 DSH 的 **插件（Plugins）→ 添加插件（Add plugin）** 里选择本目录（本地目录安装 / link）。安装后会插入一行 `dsh-habit`，重新打开会话或刷新页面即可在右侧栏看到「时镜」标签页。
+推荐在 DSH 的 **插件（Plugins）→ 添加插件（Add plugin）** 里安装 npm 包 `dsh-daylens`，或选择本目录（本地目录安装 / link）。安装后会插入一行 `dsh-daylens`，重新打开会话或刷新页面即可在右侧栏看到「时镜」标签页。为兼容已有安装，数据目录仍为 `~/.dsh/dsh-habit/`，本机 API 路由仍为 `/dsh-habit/api`。
 
 安装并启用后：
 
@@ -114,7 +114,7 @@
 
 - **暂停**：面板设置里关闭「开启采集」并保存 → 采集器停止、开机自启项被移除；已有数据保留，可继续回看。
 - **仅暂停今天**：目前没有单独的“暂停今天”开关；可在面板里切换采集开关。
-- **彻底清理**：先在面板关闭采集，再删除 `~/.dsh/dsh-habit/` 目录，并在 DSH 插件管理里移除 `dsh-habit` bundle。若自启项残留，可手动删除注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下的 `DSH-Habit-Collector`。
+- **彻底清理**：先在面板关闭采集，再删除 `~/.dsh/dsh-habit/` 目录，并在 DSH 插件管理里移除 `dsh-daylens` bundle（数据目录仍是 `~/.dsh/dsh-habit/`）。若自启项残留，可手动删除注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下的 `DSH-Habit-Collector`。
 
 ## 已知边界
 
@@ -150,7 +150,7 @@
 
 ```powershell
 cd dsh-habit
-npm run check          # node --check 所有入口
+npm run check          # node --check 所有入口（仓库目录名仍是 dsh-habit）
 npm test               # 单元测试（node --test --test-isolation=none）
 ```
 
