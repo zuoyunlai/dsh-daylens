@@ -396,6 +396,7 @@ window.__ModuleLoader__.load({
         reportNotifyEnabled: s.reportNotifyEnabled === true,
         pauseUntil: Number(s.pauseUntil) || 0,
         appAliasesText: (Array.isArray(s.appAliases) ? s.appAliases : []).map((a) => (a && a.from ? a.from + ' => ' + a.to : '')).filter(Boolean).join('\n'),
+        projectRulesText: JSON.stringify(Array.isArray(s.projectRules) ? s.projectRules : [], null, 2),
         agentToolsEnabled: s.agentToolsEnabled === true,
       }
     }
@@ -915,6 +916,82 @@ window.__ModuleLoader__.load({
 
     /* ---------------- self portrait (local, deterministic) ---------------- */
 
+    function CalibrationCard(props) {
+      const portrait = props.portrait
+      const date = props.date
+      const [goalText, setGoalText] = useState('')
+      const [busy, setBusy] = useState('')
+      const [error, setError] = useState('')
+      const [energy, setEnergy] = useState(portrait.selfReview && portrait.selfReview.energy != null ? String(portrait.selfReview.energy) : '')
+      const [satisfaction, setSatisfaction] = useState(portrait.selfReview && portrait.selfReview.satisfaction != null ? String(portrait.selfReview.satisfaction) : '')
+      const [note, setNote] = useState(portrait.selfReview ? (portrait.selfReview.note || '') : '')
+      useEffect(() => {
+        const r = portrait.selfReview
+        setEnergy(r && r.energy != null ? String(r.energy) : '')
+        setSatisfaction(r && r.satisfaction != null ? String(r.satisfaction) : '')
+        setNote(r ? (r.note || '') : '')
+        setError('')
+      }, [portrait.window, portrait.endDate, portrait.selfReview ? (portrait.selfReview.updatedAt || 0) : 0])
+      const goals = Array.isArray(portrait.goals) ? portrait.goals : []
+      async function runAction(label, fn) {
+        if (busy) return
+        setBusy(label); setError('')
+        try { await fn(); props.onRefresh() } catch (e) { setError(String((e && e.message) || e)) } finally { setBusy('') }
+      }
+      function addGoal() {
+        const text = String(goalText || '').trim()
+        if (!text) return
+        void runAction('goal', async () => { await postJson('/goals/add', { text }); setGoalText('') })
+      }
+      function toggleGoal(g) {
+        void runAction(g.id, async () => { await postJson('/goals/status', { id: g.id, status: g.status === 'done' ? 'active' : 'done' }) })
+      }
+      function removeGoal(g) {
+        void runAction(g.id, async () => { await postJson('/goals/remove', { id: g.id }) })
+      }
+      function saveReview() {
+        void runAction('review', async () => {
+          await postJson('/self-review', {
+            date, energy: energy === '' ? null : Number(energy),
+            satisfaction: satisfaction === '' ? null : Number(satisfaction), note,
+          })
+        })
+      }
+      return h('div', { className: 'dsh-h-empty' },
+        h('div', { className: 'dsh-h-faint' }, '自我校准 · 个人目标与每周自评（本地 · 用户自述）'),
+        h('div', { className: 'dsh-h-faint', style: { fontSize: 11.5 } }, '目标与自评是主观自述，只用于和上面的客观数据对照；不会改动采集、统计或提醒。'),
+        h('div', { style: { display: 'flex', flexDirection: 'column', gap: 5 } }, goals.length === 0
+          ? h('div', { className: 'dsh-h-faint', style: { fontSize: 11.5 } }, '还没有目标。加一个你想在近期验证或推进的方向。')
+          : goals.map((g) => h('div', { key: g.id, style: { display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 } },
+              h('span', { style: { flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere', fontSize: 12.5, textDecoration: g.status === 'done' ? 'line-through' : 'none', opacity: g.status === 'done' ? 0.6 : 1 } }, (g.status === 'done' ? '✓ ' : '○ ') + g.text),
+              h(Button, { variant: 'quiet', onClick: () => toggleGoal(g), disabled: Boolean(busy), style: { padding: '2px 7px', fontSize: 11 } }, g.status === 'done' ? '恢复' : '完成'),
+              h(Button, { variant: 'quiet', onClick: () => removeGoal(g), disabled: Boolean(busy), style: { padding: '2px 7px', fontSize: 11 } }, '删除'),
+            ))),
+        h('div', { className: 'dsh-h-actions' },
+          h('input', { className: 'dsh-h-input', style: { flex: '1 1 160px', minWidth: 0 }, placeholder: '加一个目标（最多 10 条，200 字）', value: goalText, onChange: (e) => setGoalText(e.target.value) }),
+          h(Button, { variant: 'quiet', onClick: addGoal, disabled: Boolean(busy) || !goalText.trim() }, busy === 'goal' ? '添加中…' : '添加目标'),
+        ),
+        h('div', { className: 'dsh-h-faint', style: { marginTop: 4 } }, '本周自评（周一为周起点，按选中日期所在周）' + (Array.isArray(portrait.selfReviews) && portrait.selfReviews.length > 1 ? ' · 区间内已保存 ' + portrait.selfReviews.length + ' 周' : '')),
+        h('div', { className: 'dsh-h-actions' },
+          h('label', { style: { display: 'flex', alignItems: 'center', gap: 5, fontSize: 12 } }, '精力 ',
+            h('select', { className: 'dsh-h-select', style: { width: 'auto', minWidth: 80 }, value: energy, 'aria-label': '精力自评', onChange: (e) => setEnergy(e.target.value) },
+              h('option', { value: '' }, '未评分'), [1, 2, 3, 4, 5].map((v) => h('option', { key: 'en-' + v, value: String(v) }, v + ' / 5'))),
+          ),
+          h('label', { style: { display: 'flex', alignItems: 'center', gap: 5, fontSize: 12 } }, '满意度 ',
+            h('select', { className: 'dsh-h-select', style: { width: 'auto', minWidth: 80 }, value: satisfaction, 'aria-label': '满意度自评', onChange: (e) => setSatisfaction(e.target.value) },
+              h('option', { value: '' }, '未评分'), [1, 2, 3, 4, 5].map((v) => h('option', { key: 'sa-' + v, value: String(v) }, v + ' / 5'))),
+          ),
+        ),
+        h('textarea', { className: 'dsh-h-textarea', rows: 2, value: note, maxLength: 500, placeholder: '一句复盘：这周什么让你更有精力？什么最消耗你？（可选，最多 500 字）', 'aria-label': '本周复盘', onChange: (e) => setNote(e.target.value) }),
+        h('div', { className: 'dsh-h-actions' },
+          h(Button, { variant: 'quiet', onClick: saveReview, disabled: Boolean(busy) }, busy === 'review' ? '保存中…' : '保存自评'),
+          portrait.selfReview ? h('span', { className: 'dsh-h-faint', style: { fontSize: 11 } }, '上次更新 ' + fmtDateTime(portrait.selfReview.updatedAt)) : h('span', { className: 'dsh-h-faint', style: { fontSize: 11 } }, '尚未自评（可选）'),
+        ),
+        error ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error' }, '自评/目标保存失败：' + error) : null,
+        h('div', { className: 'dsh-h-faint', style: { fontSize: 11 } }, '精力/满意度是 1–5 的主观自评；AI 画像叙述只会把目标和自评当作「用户自述」引用，不会当作行为事实或心理诊断。'),
+      )
+    }
+
     function PortraitSection(props) {
       const data = props.data
       const [mode, setMode] = useState('week')
@@ -949,7 +1026,8 @@ window.__ModuleLoader__.load({
         const rows = Array.isArray(items) ? items : []
         if (rows.length === 0) return h('div', { className: 'dsh-h-faint', style: { fontSize: 11.5 } }, '暂无明细')
         return h('div', { style: { display: 'flex', flexDirection: 'column', gap: 5 } }, rows.map((it, i) => {
-          const name = kind === 'category' ? it.name + (it.private ? ' · 私有（不进 AI）' : '') : it.app
+          const name = kind === 'category' ? it.name + (it.private ? ' · 私有（不进 AI）' : '')
+            : kind === 'project' ? it.name + (it.unassigned ? '（可配置规则）' : '') : it.app
           const pct = Math.max(0, Math.min(100, Math.round((Number(it.share) || 0) * 100)))
           return h('div', { key: 'pt-' + kind + '-' + i, className: 'dsh-h-portrait-row' },
             h('div', { className: 'dsh-h-portrait-head' },
@@ -1003,6 +1081,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dsh-h-portrait-grid' },
               h('div', null, h('div', { className: 'dsh-h-faint', style: { marginBottom: 4 } }, '分类结构'), portraitRows(portrait.categories, 'category')),
               h('div', null, h('div', { className: 'dsh-h-faint', style: { marginBottom: 4 } }, '应用结构'), portraitRows(portrait.apps, 'app')),
+              h('div', null, h('div', { className: 'dsh-h-faint', style: { marginBottom: 4 } }, '项目结构'), portraitRows(portrait.projects, 'project')),
             ),
           ) : null,
           (portrait.experiments && portrait.experiments.items && portrait.experiments.items.length > 0) ? h('div', { className: 'dsh-h-empty' },
@@ -1010,6 +1089,7 @@ window.__ModuleLoader__.load({
             h('div', { style: { display: 'flex', flexDirection: 'column', gap: 3 } }, portrait.experiments.items.slice(0, 5).map((it, i) => h('div', { key: 'pexp-' + i, className: 'dsh-h-wrap', style: { fontSize: 12 } },
               '· ' + it.date.slice(5) + ' · ' + (it.result === 'tried' ? '试了' : '没试') + '：' + it.text))),
           ) : null,
+          h(CalibrationCard, { date: data.date, portrait, onRefresh: () => setRefreshKey((k) => k + 1) }),
           h('div', { className: 'dsh-h-empty' },
             h('div', { className: 'dsh-h-faint' }, 'AI 画像叙述（可选 · 默认不调用）'),
             portrait.narrative && portrait.narrative.text ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
@@ -1240,6 +1320,18 @@ window.__ModuleLoader__.load({
             }),
             h(CategoryWorkbench, { data, draft, applyDraft }),
             h(Field, {
+              label: '项目规则（JSON 数组）：{ name, regex, priority? }；匹配应用名或标题后归入该项目，未命中为「未归属项目」',
+              control: h('textarea', {
+                rows: 3,
+                className: 'dsh-h-textarea dsh-h-mono-input',
+                value: draft.projectRulesText,
+                spellCheck: false,
+                placeholder: '[{"name":"项目 Alpha","regex":"Alpha|alpha-project"}]',
+                onChange: (e) => applyDraft({ projectRulesText: e.target.value }),
+              }),
+              hint: '正则忽略大小写，分别匹配应用名与归一化后的窗口标题；多条命中按 priority（未写=0，后写优先）选择。归属在排除/隐私/别名之后计算，影响面板项目结构、每日快照/近 7 天趋势、行为画像、活动搜索与 AI 可见汇总（含「未归属项目」）；不改写 raw。无匹配时所有时间记在「未归属项目」。',
+            }),
+            h(Field, {
               label: '应用别名（每行一条：原进程名 => 显示名；忽略大小写与 .exe；用于合并多个入口）',
               control: h('textarea', {
                 rows: 3,
@@ -1290,6 +1382,10 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dsh-h-actions' },
               h(Button, { variant: 'quiet', onClick: () => props.onExport('settings'), disabled: Boolean(props.exportBusy) }, props.exportBusy === 'settings' ? '导出中…' : '导出设置 JSON'),
               h(Button, { variant: 'quiet', onClick: () => props.onExport('reports'), disabled: Boolean(props.exportBusy) }, props.exportBusy === 'reports' ? '导出中…' : '导出全部日报 JSON'),
+            ),
+            h('div', { className: 'dsh-h-actions' },
+              h(Button, { variant: 'quiet', onClick: () => props.onExport('research'), disabled: Boolean(props.exportBusy) }, props.exportBusy === 'research' ? '导出中…' : '导出研究数据 JSON（匿名）'),
+              h('span', { className: 'dsh-h-faint', style: { fontSize: 11 } }, '每日 AI 可见汇总 + 处理后采样：应用/项目伪名、时间偏移秒、无标题；私有分类/未分类按 AI 口径排除；不含日报、实验、目标、自评等自由文本。'),
             ),
             h('div', { className: 'dsh-h-actions' },
               confirmClear === 'today'
@@ -1448,6 +1544,7 @@ window.__ModuleLoader__.load({
             reportNotifyEnabled: Boolean(draft.reportNotifyEnabled),
             pauseUntil: Number(draft.pauseUntil) || 0,
             appAliases: parseAppAliasesText(draft.appAliasesText),
+            projectRules: parseJsonArrayText(draft.projectRulesText, '项目规则'),
             agentToolsEnabled: Boolean(draft.agentToolsEnabled),
           })
           setDraft(pickDraft(res.settings))
@@ -1531,12 +1628,12 @@ window.__ModuleLoader__.load({
           const url = URL.createObjectURL(blob)
           const a = document.createElement('a')
           a.href = url
-          a.download = 'dsh-habit-' + (kind === 'reports' ? 'reports' : 'settings') + '-' + (data.today || data.date || '') + '.json'
+          a.download = 'dsh-habit-' + (kind === 'reports' ? 'reports' : kind === 'research' ? 'research-export' : 'settings') + '-' + (data.today || data.date || '') + '.json'
           document.body.appendChild(a)
           a.click()
           a.remove()
           setTimeout(() => { try { URL.revokeObjectURL(url) } catch (ignore) { /* ignore */ } }, 1000)
-          flash(kind === 'reports' ? '已开始下载全部日报 JSON（共 ' + (res.count || 0) + ' 份）' : '已开始下载设置 JSON')
+          flash(kind === 'reports' ? '已开始下载全部日报 JSON（共 ' + (res.count || 0) + ' 份）' : kind === 'research' ? '已开始下载匿名研究数据 JSON（含处理后采样）' : '已开始下载设置 JSON')
         } catch (e) {
           setActionError('导出失败：' + String((e && e.message) || e))
         } finally {
@@ -1749,6 +1846,7 @@ window.__ModuleLoader__.load({
                   h('div', { className: 'dsh-h-seg-body' },
                     h('div', { className: 'dsh-h-seg-head' },
                       h('span', { className: 'dsh-h-seg-app', title: m.app }, m.app),
+                      m.project && m.project !== '未归属项目' ? h('span', { className: 'dsh-h-faint', style: { fontSize: 11, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: m.project }, '· ' + m.project) : null,
                       h('span', { className: 'dsh-h-seg-dur' }, fmtDur(m.activeMs)),
                     ),
                     m.title ? h('div', { className: 'dsh-h-seg-title', title: m.title }, m.title) : null,

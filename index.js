@@ -81,6 +81,7 @@ export const Config = Schema
       redactPatterns: Schema.array(Schema.string()).default([]).description('额外的脱敏正则（全局、忽略大小写），只影响发送给模型和日报的文本，不改写原始采样。'),
       useDefaultCategories: Schema.boolean().default(true).description('是否启用内置分类预设（工作/开发、工作/文档、沟通、浏览、娱乐）。false 时只用 categories 里配置的规则；面板保存的分类会整体覆盖。'),
       categories: Schema.array(Schema.object({ name: Schema.string(), regex: Schema.string(), priority: Schema.number(), private: Schema.boolean() })).default([]).description('在默认分类之外追加的规则。每条 { name: "工作 > 开发", regex: "...", priority?: number, private?: boolean }；private 分类的活动不会进入 AI 上下文。'),
+      projectRules: Schema.array(Schema.object({ name: Schema.string(), regex: Schema.string(), priority: Schema.number() })).default([]).description('项目规则：{name, regex, priority?}，正则忽略大小写匹配应用名或归一化后的窗口标题；同一应用/标题匹配多条时按 priority（未给=0，后写优先）选项目；未命中进入「未归属项目」。项目归属在排除/隐私/别名之后计算，只影响聚合/快照/画像/搜索，不改写 raw。'),
       aiTitleMode: Schema.string().default('redacted').description("AI 上下文的标题档位：'redacted' = 聚合统计 + 脱敏标题（默认）；'none' = 仅统计、不发送任何标题。"),
       aiExcludeUncategorized: Schema.boolean().default(false).description('是否把未命中任何分类的活动也排除出 AI 上下文（本地面板与原始数据仍保留）。'),
       llmProvider: Schema.string().default('').description('可选：指定 LLM provider；与 llmModel 同时填写才生效，否则跟随当前默认模型。'),
@@ -285,7 +286,7 @@ export function apply(ctx, config = {}) {
 
   let portraitNarrativeRunning = false
   /** Manual-only optional AI narrative; receives the AI-safe portrait built by the API. */
-  async function runPortraitNarrative({ portrait }) {
+  async function runPortraitNarrative({ portrait, reflection = null }) {
     await ready
     if (portraitNarrativeRunning) throw httpError(409, '画像叙述正在生成中，请稍候')
     portraitNarrativeRunning = true
@@ -295,7 +296,7 @@ export function apply(ctx, config = {}) {
       const target = resolveTarget()
       if (!target) throw httpError(503, '没有可用模型（解析不到当前模型选择）')
       const { settings } = await readEffectiveSettings(dataDir, config)
-      const prompt = buildPortraitNarrativePrompt(portrait)
+      const prompt = buildPortraitNarrativePrompt(portrait, { reflection })
       let reasoningEffort
       try {
         const info = await llm.resolveModelInfo?.(target.provider, target.model)

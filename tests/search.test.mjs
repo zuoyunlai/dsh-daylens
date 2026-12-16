@@ -28,8 +28,8 @@ test('searchSamples matches app/title case-insensitively and merges contiguous m
   assert.equal(r.totalMatches, 3) // 3 contiguous alpha runs: t0-t2, t4-t5, t6
   assert.equal(r.totalActiveMs, 30000)
   assert.equal(r.matches.length, 3)
-  assert.deepEqual(r.matches[0], { start: T0, end: T0 + 3 * STEP, app: 'Code', title: 'Project Alpha - Visual Studio Code', activeMs: 15000 })
-  assert.deepEqual(r.matches[1], { start: T0 + 4 * STEP, end: T0 + 6 * STEP, app: 'Code', title: 'Project Alpha - Visual Studio Code', activeMs: 10000 })
+  assert.deepEqual(r.matches[0], { start: T0, end: T0 + 3 * STEP, app: 'Code', title: 'Project Alpha - Visual Studio Code', project: '未归属项目', activeMs: 15000 })
+  assert.deepEqual(r.matches[1], { start: T0 + 4 * STEP, end: T0 + 6 * STEP, app: 'Code', title: 'Project Alpha - Visual Studio Code', project: '未归属项目', activeMs: 10000 })
   assert.equal(r.matches[2].app, 'Notepad')
   assert.equal(r.matches[2].activeMs, 5000)
   // app name search

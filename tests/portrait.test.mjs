@@ -55,7 +55,7 @@ test('buildPortrait(week): totals, focus, rhythm, night usage, categories/apps a
   assert.equal(p.startDate, '2026-12-10')
   assert.equal(p.endDate, END)
   assert.deepEqual(PORTRAIT_WINDOWS.week.days, 7)
-  assert.deepEqual(p.coverage, { windowDays: 7, daysWithData: 2, hourlyDays: 2, appsDays: 2, categoriesDays: 2, partial: true })
+  assert.deepEqual(p.coverage, { windowDays: 7, daysWithData: 2, hourlyDays: 2, appsDays: 2, categoriesDays: 2, projectsDays: 0, partial: true })
   assert.equal(p.totals.activeMs, 3 * H)
   assert.equal(p.totals.avgActiveMs, 1.5 * H)
   assert.equal(p.totals.switches, 18)
