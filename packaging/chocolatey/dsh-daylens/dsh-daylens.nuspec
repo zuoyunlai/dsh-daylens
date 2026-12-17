@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>dsh-daylens</id>
+    <version>0.1.1</version>
+    <title>DayLens</title>
+    <authors>zuoyunlai</authors>
+    <owners>zuoyunlai</owners>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <licenseUrl>https://github.com/zuoyunlai/dsh-daylens/blob/master/LICENSE</licenseUrl>
+    <projectUrl>https://github.com/zuoyunlai/dsh-daylens</projectUrl>
+    <projectSourceUrl>https://github.com/zuoyunlai/dsh-daylens</projectSourceUrl>
+    <docsUrl>https://github.com/zuoyunlai/dsh-daylens#readme</docsUrl>
+    <bugTrackerUrl>https://github.com/zuoyunlai/dsh-daylens/issues</bugTrackerUrl>
+    <packageSourceUrl>https://github.com/zuoyunlai/dsh-daylens/tree/master/packaging/chocolatey/dsh-daylens</packageSourceUrl>
+    <releaseNotes>https://github.com/zuoyunlai/dsh-daylens/releases/tag/v0.1.1</releaseNotes>
+    <tags>dsh dsh-plugin deepseek-harness activity-tracker time-tracking foreground-window</tags>
+    <summary>Foreground-window activity tracking and daily activity reports for DeepSeek Harness.</summary>
+    <description>DayLens records foreground-window activity locally on Windows and generates daily statistics, optional AI reports and behavioral portraits, and usage reminders for DeepSeek Harness (DSH). Requires DeepSeek Harness to use the plugin. The installer places the plugin under %LOCALAPPDATA%\Programs\DayLens and registers it with an existing DSH profile when the dsh CLI is available. Source: https://github.com/zuoyunlai/dsh-daylens (MIT).</description>
+    <copyright>Copyright (c) 2026 zuoyunlai</copyright>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>
