@@ -1,6 +1,7 @@
-﻿node_modules/
+node_modules/
 .tmp*/
 *.log
+dist/
 
 # private reports and design/process notes stay local only
 docs/

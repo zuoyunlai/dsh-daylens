@@ -27,5 +27,16 @@ jobs:
           npm run check
           npm test
 
+      - name: Check whether this version is already published
+        id: published
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if npm view "dsh-daylens@$VERSION" version --registry=https://registry.npmjs.org/ >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publish with npm trusted publishing
+        if: steps.published.outputs.exists != 'true'
         run: npm publish --provenance --access public

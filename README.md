@@ -39,6 +39,8 @@
 
 推荐在 DSH 的 **插件（Plugins）→ 添加插件（Add plugin）** 里安装 npm 包 `dsh-daylens`，或选择本目录（本地目录安装 / link）。安装后会插入一行 `dsh-daylens`，重新打开会话或刷新页面即可在右侧栏看到「时镜」标签页。为兼容已有安装，数据目录仍为 `~/.dsh/dsh-habit/`，本机 API 路由仍为 `/dsh-habit/api`。
 
+也可以从 GitHub Releases 下载 Windows 安装包 `dsh-daylens-<版本>-setup.exe`（实验性分发方式）：安装器把插件文件释放到 `%LOCALAPPDATA%\Programs\DayLens`；若本机找到 `dsh` CLI 和已有 DSH profile，会尝试把该目录注册为插件（静默安装参数 `/S`）。安装包的源码与构建脚本在 `installer/`，可运行 `installer\build.ps1` 重新生成。
+
 安装并启用后：
 
 1. 插件把 `collector/collector.ps1` 复制到数据目录，并生成隐藏启动器 `launcher.vbs`；
