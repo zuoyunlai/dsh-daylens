@@ -542,6 +542,29 @@ window.__ModuleLoader__.load({
       "本周复盘 · 本地确定性摘要": "Weekly review · deterministic local summary",
       "试了：": "Tried: ",
       "跳过：": "Skipped: ",
+      "导出日报 CSV 汇总": "Export reports CSV summary",
+      "导出日报 Markdown": "Export reports Markdown",
+      "已开始下载日报 CSV 汇总（共 ": "Downloading reports CSV summary (",
+      "已开始下载日报 Markdown（共 ": "Downloading reports Markdown (",
+      "搜索范围": "Search range",
+      "当前日期": "Selected date",
+      "近 7 天": "Last 7 days",
+      "近 14 天": "Last 14 days",
+      "近 30 天": "Last 30 days",
+      "备份口令至少 8 个字符": "Backup passphrase must be at least 8 characters",
+      "已开始下载加密备份（不含原始采样）": "Downloading encrypted backup (no raw samples)",
+      "备份失败：": "Backup failed: ",
+      "备份已导入，已恢复 ": "Backup imported; restored ",
+      " 个文件；刷新或重启后生效": " files; refresh or restart to apply",
+      "导入失败：": "Import failed: ",
+      "备份口令（至少 8 位）": "Backup passphrase (8+ chars)",
+      "导出加密备份": "Export encrypted backup",
+      "导入加密备份": "Import encrypted backup",
+      "导入中…": "Importing…",
+      "AES-256-GCM 本地加密文件；包含设置覆盖/每日快照/目标/自评/实验/画像叙述/日报反馈，不含原始采样与标题。导入会覆盖同名文件，请先自行保留旧备份。": "Local AES-256-GCM encrypted file; includes settings overrides, daily snapshots, goals, self-reviews, experiments, portrait narratives, and report feedback. No raw samples or titles. Import overwrites files with the same names; keep an old backup first.",
+      "运行自检": "Self-check",
+      "正常": "OK",
+      "有提示": "warnings",
       "；": "; ",
       "已是今天": "Already today",
       "已是最早日期": "Earliest available date",
@@ -2993,15 +3016,33 @@ window.__ModuleLoader__.load({
           ),
 
           h(SettingsGroup, { title: tr('数据管理'), summary: groupSummaries.data, defaultOpen: false },
+            data.health ? h('div', { className: 'dsh-h-faint', style: { marginBottom: 8, lineHeight: 1.55 } },
+              h('div', { style: { fontWeight: 600 } }, tr('运行自检') + '：' + (data.health.ok ? tr('正常') : tr('有提示') + '（' + data.health.warnings + '）')),
+              (Array.isArray(data.health.checks) ? data.health.checks : []).map((c, i) => h('div', { key: 'health-' + c.id + '-' + i },
+                (c.status === 'ok' ? '✓ ' : c.status === 'info' ? 'ℹ ' : '⚠ ') + String(c.detail || '')
+              )),
+            ) : null,
             h('div', { className: 'dsh-h-faint' }, tr('原始记录 ') + (storage.rawFiles || 0) + tr(' 个文件 · ') + fmtBytes(storage.rawBytes) + tr('；日报 ') + (storage.reportFiles || 0) + tr(' 个 · ') + fmtBytes(storage.reportBytes) + tr('；每日快照 ') + (storage.snapshotDays || 0) + tr(' 天')),
             h('div', { className: 'dsh-h-actions' },
               h(Button, { variant: 'quiet', onClick: () => props.onExport('settings'), disabled: Boolean(props.exportBusy) }, props.exportBusy === 'settings' ? tr('导出中…') : tr('导出设置 JSON')),
               h(Button, { variant: 'quiet', onClick: () => props.onExport('reports'), disabled: Boolean(props.exportBusy) }, props.exportBusy === 'reports' ? tr('导出中…') : tr('导出全部日报 JSON')),
+              h(Button, { variant: 'quiet', onClick: () => props.onExport('reports-csv'), disabled: Boolean(props.exportBusy) }, props.exportBusy === 'reports-csv' ? tr('导出中…') : tr('导出日报 CSV 汇总')),
+              h(Button, { variant: 'quiet', onClick: () => props.onExport('reports-md'), disabled: Boolean(props.exportBusy) }, props.exportBusy === 'reports-md' ? tr('导出中…') : tr('导出日报 Markdown')),
             ),
             h('div', { className: 'dsh-h-actions' },
               h(Button, { variant: 'quiet', onClick: () => props.onExport('research'), disabled: Boolean(props.exportBusy) }, props.exportBusy === 'research' ? tr('导出中…') : tr('导出研究数据 JSON（匿名）')),
               h('span', { className: 'dsh-h-faint', style: { fontSize: 11 } }, tr('每日 AI 可见汇总 + 处理后采样：应用/项目伪名、时间偏移秒、无标题；私有分类/未分类按 AI 口径排除；不含日报、实验、目标、自评等自由文本。')),
             ),
+            h('div', { className: 'dsh-h-actions', style: { gap: 6, marginTop: 6 } },
+              h('input', {
+                type: 'password', className: 'dsh-h-input', style: { flex: '1 1 140px', minWidth: 0 }, placeholder: tr('备份口令（至少 8 位）'),
+                'aria-label': tr('备份口令（至少 8 位）'), autoComplete: 'new-password',
+                value: props.backupPass || '', onChange: (e) => props.onBackupPass(e.target.value),
+              }),
+              h(Button, { variant: 'quiet', onClick: props.onBackupExport, disabled: Boolean(props.backupBusy) }, props.backupBusy === 'export' ? tr('导出中…') : tr('导出加密备份')),
+              h(Button, { variant: 'quiet', onClick: props.onBackupImport, disabled: Boolean(props.backupBusy) }, props.backupBusy === 'import' ? tr('导入中…') : tr('导入加密备份')),
+            ),
+            h('div', { className: 'dsh-h-faint', style: { fontSize: 11, marginTop: 4 } }, tr('AES-256-GCM 本地加密文件；包含设置覆盖/每日快照/目标/自评/实验/画像叙述/日报反馈，不含原始采样与标题。导入会覆盖同名文件，请先自行保留旧备份。')),
             h('div', { className: 'dsh-h-actions' },
               confirmClear === 'today'
                 ? h(Button, { variant: 'danger', buttonRef: clearConfirmRef, onClick: () => { pendingClearFocusRef.current = 'today'; props.onClearRaw('today'); setConfirmClear('') }, disabled: Boolean(props.clearBusy) }, props.clearBusy === 'today' ? tr('清理中…') : tr('再点一次确认删除今日原始记录'))
@@ -3090,9 +3131,12 @@ window.__ModuleLoader__.load({
       const [reminderTesting, setReminderTesting] = useState(false)
       const [experimentBusy, setExperimentBusy] = useState(false)
       const [exportBusy, setExportBusy] = useState('')
+      const [backupPass, setBackupPass] = useState('')
+      const [backupBusy, setBackupBusy] = useState('')
       const [clearBusy, setClearBusy] = useState('')
       const [derivedBusy, setDerivedBusy] = useState(false)
       const [searchQuery, setSearchQuery] = useState('')
+      const [searchDays, setSearchDays] = useState(1)
       const [searchResults, setSearchResults] = useState(null)
       const [searchError, setSearchError] = useState('')
       const [searchBusy, setSearchBusy] = useState(false)
@@ -3440,22 +3484,72 @@ window.__ModuleLoader__.load({
         try {
           const res = await request('/data/export?kind=' + encodeURIComponent(kind), { timeoutMs: 120000 })
           if (!mountedRef.current) return
-          const blob = new Blob([JSON.stringify(res, null, 2)], { type: 'application/json' })
+          const textExport = kind === 'reports-csv' || kind === 'reports-md'
+          const blob = textExport ? new Blob([String(res.content || '')], { type: res.contentType || 'text/plain; charset=utf-8' }) : new Blob([JSON.stringify(res, null, 2)], { type: 'application/json' })
           if (!URL.createObjectURL) throw new Error(tr('当前环境不支持下载'))
           const url = URL.createObjectURL(blob)
           const a = document.createElement('a')
           a.href = url
-          a.download = 'dsh-habit-' + (kind === 'reports' ? 'reports' : kind === 'research' ? 'research-export' : 'settings') + '-' + (data.today || data.date || '') + '.json'
+          a.download = textExport ? (res.filename || ('dsh-daylens-reports.' + (kind === 'reports-csv' ? 'csv' : 'md'))) : 'dsh-habit-' + (kind === 'reports' ? 'reports' : kind === 'research' ? 'research-export' : 'settings') + '-' + (data.today || data.date || '') + '.json'
           document.body.appendChild(a)
           a.click()
           a.remove()
           scheduleRevoke(url)
-          flash(kind === 'reports' ? tr('已开始下载全部日报 JSON（共 ') + (res.count || 0) + tr(' 份）') : kind === 'research' ? tr('已开始下载匿名研究数据 JSON（含处理后采样）') : tr('已开始下载设置 JSON'))
+          flash(kind === 'reports' ? tr('已开始下载全部日报 JSON（共 ') + (res.count || 0) + tr(' 份）') : kind === 'research' ? tr('已开始下载匿名研究数据 JSON（含处理后采样）') : kind === 'reports-csv' ? tr('已开始下载日报 CSV 汇总（共 ') + (res.count || 0) + tr(' 份）') : kind === 'reports-md' ? tr('已开始下载日报 Markdown（共 ') + (res.count || 0) + tr(' 份）') : tr('已开始下载设置 JSON'))
         } catch (e) {
           if (mountedRef.current) setActionError(tr('导出失败：') + String((e && e.message) || e))
         } finally {
           if (mountedRef.current) setExportBusy('')
         }
+      }
+
+      async function handleBackupExport() {
+        if (!data || backupBusy) return
+        if (String(backupPass || '').length < 8) { setActionError(tr('备份口令至少 8 个字符')); return }
+        setBackupBusy('export'); setActionError(''); setNotice('')
+        try {
+          const res = await postJson('/data/backup-export', { passphrase: backupPass })
+          if (!mountedRef.current) return
+          const blob = new Blob([JSON.stringify(res.backup, null, 2)], { type: 'application/json' })
+          const url = URL.createObjectURL(blob)
+          const a = document.createElement('a')
+          a.href = url
+          a.download = res.filename || 'dsh-daylens-backup.json'
+          document.body.appendChild(a)
+          a.click()
+          a.remove()
+          scheduleRevoke(url)
+          flash(tr('已开始下载加密备份（不含原始采样）'))
+        } catch (e) {
+          if (mountedRef.current) setActionError(tr('备份失败：') + String((e && e.message) || e))
+        } finally {
+          if (mountedRef.current) setBackupBusy('')
+        }
+      }
+
+      function handleBackupImport() {
+        if (!data || backupBusy) return
+        if (String(backupPass || '').length < 8) { setActionError(tr('备份口令至少 8 个字符')); return }
+        const input = document.createElement('input')
+        input.type = 'file'
+        input.accept = '.json,application/json'
+        input.onchange = async () => {
+          const file = input.files && input.files[0]
+          if (!file) return
+          setBackupBusy('import'); setActionError(''); setNotice('')
+          try {
+            const parsed = JSON.parse(await file.text())
+            const res = await postJson('/data/backup-import', { passphrase: backupPass, backup: parsed })
+            if (!mountedRef.current) return
+            flash(tr('备份已导入，已恢复 ') + (res.restored ? res.restored.length : 0) + tr(' 个文件；刷新或重启后生效'))
+            await load(dateRef.current || (data && data.date) || undefined)
+          } catch (e) {
+            if (mountedRef.current) setActionError(tr('导入失败：') + String((e && e.message) || e))
+          } finally {
+            if (mountedRef.current) setBackupBusy('')
+          }
+        }
+        input.click()
       }
 
       async function handleClearRaw(scope) {
@@ -3526,7 +3620,7 @@ window.__ModuleLoader__.load({
         searchAbortRef.current = controller
         setSearchBusy(true); setSearchError('')
         try {
-          const res = await request('/search?date=' + encodeURIComponent(targetDate) + '&q=' + encodeURIComponent(q), controller ? { signal: controller.signal } : undefined)
+          const res = await request('/search?date=' + encodeURIComponent(targetDate) + '&q=' + encodeURIComponent(q) + '&days=' + encodeURIComponent(String(searchDays || 1)), controller ? { signal: controller.signal } : undefined)
           if (token !== searchTokenRef.current || !mountedRef.current || dateRef.current !== targetDate) return
           setSearchResults(res)
         } catch (e) {
@@ -3737,6 +3831,15 @@ window.__ModuleLoader__.load({
           h(MemoFocusBars, { agg, lang: I18N.lang }),
           h(Section, { title: tr('搜索活动'), meta: tr('仅本机 · 不调用 AI') },
             h('form', { className: 'dsh-h-actions', onSubmit: handleSearch, style: { gap: 6 } },
+              h('select', {
+                className: 'dsh-h-select', style: { width: 92, flex: 'none' }, value: String(searchDays), 'aria-label': tr('搜索范围'),
+                onChange: (e) => setSearchDays(Number(e.target.value) || 1),
+              },
+                h('option', { value: '1' }, tr('当前日期')),
+                h('option', { value: '7' }, tr('近 7 天')),
+                h('option', { value: '14' }, tr('近 14 天')),
+                h('option', { value: '30' }, tr('近 30 天')),
+              ),
               h('input', {
                 type: 'search', className: 'dsh-h-input', style: { flex: '1 1 160px', minWidth: 0 },
                 placeholder: tr('搜索应用或标题关键词（例如 代码）'), value: searchQuery,
@@ -3750,7 +3853,7 @@ window.__ModuleLoader__.load({
               : h('div', null,
                   h('div', { className: 'dsh-h-faint' }, tr('匹配 ') + searchResults.totalMatches + tr(' 段 · 共约 ') + fmtDur(searchResults.totalActiveMs) + (searchResults.totalMatches > searchResults.matches.length ? tr(' · 显示前 ') + searchResults.matches.length + tr(' 段') : '')),
                   h('div', { className: 'dsh-h-segs', style: { marginTop: 6 } }, searchResults.matches.map((m, i) => h('div', { key: 'sr-' + m.start + '-' + i, className: 'dsh-h-seg' },
-                    h('div', { className: 'dsh-h-seg-time' }, fmtClock(m.start) + '–' + fmtClock(m.end)),
+                    h('div', { className: 'dsh-h-seg-time' }, (searchDays > 1 && m.date ? m.date + ' ' : '') + fmtClock(m.start) + '–' + fmtClock(m.end)),
                     h('div', { className: 'dsh-h-seg-body' },
                       h('div', { className: 'dsh-h-seg-head' },
                         h('span', { className: 'dsh-h-seg-app', title: m.app }, m.app),
@@ -3806,6 +3909,7 @@ window.__ModuleLoader__.load({
             onTestReminder: handleTestReminder, onMuteReminders: handleMuteReminders,
             onPauseCollection: handlePauseCollection, onExport: handleExport, exportBusy,
             onClearRaw: handleClearRaw, clearBusy, onClearDerived: handleClearDerived, derivedBusy, onSave: handleSaveSettings,
+            backupPass, backupBusy, onBackupPass: setBackupPass, onBackupExport: handleBackupExport, onBackupImport: handleBackupImport,
             onRevert: (s) => setDraft(pickDraft(s)),
             onClearMessages: () => { setActionError(''); setNotice('') },
             notice, actionError,
