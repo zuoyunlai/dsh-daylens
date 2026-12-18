@@ -7,7 +7,7 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $stage = Join-Path $env:TEMP ("daylens-payload-" + [guid]::NewGuid().ToString('N'))
 $outDir = $OutDir
 New-Item -ItemType Directory -Force -Path $stage, $outDir | Out-Null
-$items = @('index.js', 'client.js', 'lib', 'collector', 'cordis.patch.yml', 'icon.svg', 'locale', 'README.md', 'PRIVACY.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'LICENSE', 'package.json')
+$items = @('index.js', 'client.js', 'lib', 'collector', 'cordis.patch.yml', 'icon.svg', 'locale', 'README.md', 'README.en.md', 'PRIVACY.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'LICENSE', 'package.json')
 foreach ($item in $items) {
   Copy-Item -LiteralPath (Join-Path $repo $item) -Destination (Join-Path $stage $item) -Recurse -Force
 }

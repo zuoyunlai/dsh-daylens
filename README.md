@@ -53,10 +53,10 @@
 
 ## 安装与启用
 
-推荐在 DSH 的 **插件（Plugins）→ 添加插件（Add plugin）** 里安装 npm 包 `dsh-daylens`（当前最新 **0.2.0**），或选择本目录（本地目录安装 / link）。命令行也可：
+推荐在 DSH 的 **插件（Plugins）→ 添加插件（Add plugin）** 里安装 npm 包 `dsh-daylens`（当前最新 **0.2.1**），或选择本目录（本地目录安装 / link）。命令行也可：
 
 ```powershell
-dsh plugin add dsh-daylens@0.2.0
+dsh plugin add dsh-daylens@0.2.1
 ```
 
 安装后会插入一行 `dsh-daylens`，重新打开会话或刷新页面即可在右侧栏看到「时镜」标签页。为兼容已有安装，数据目录仍为 `~/.dsh/dsh-habit/`，本机 API 路由仍为 `/dsh-habit/api`。
@@ -65,10 +65,10 @@ dsh plugin add dsh-daylens@0.2.0
 
 | 渠道 | 状态 / 用法 |
 | --- | --- |
-| **GitHub Releases** | [v0.2.0](https://github.com/zuoyunlai/dsh-daylens/releases/tag/v0.2.0) 提供 `dsh-daylens-0.2.0-setup.exe`、便携 zip、Chocolatey `.nupkg`、`sbom.cdx.json` 及各自 `.sha256`。安装器释放到 `%LOCALAPPDATA%\Programs\DayLens`；发现 `dsh` CLI 与 profile 时尝试注册插件；静默参数 `/S`。**安装器目前未做 Authenticode 签名**（Windows 可能显示未知发布者/SmartScreen）。源码与构建脚本在 `installer/`，可运行 `installer\build.ps1` 重新生成。 |
-| **Scoop** | 官方 Extras 因项目尚未达到人气标准（100 stars / 50 forks）未接收；使用作者维护的公开 bucket：`scoop bucket add zuoyunlai https://github.com/zuoyunlai/scoop-bucket` → `scoop install dsh-daylens`（当前 0.2.0）。 |
-| **winget** | manifest 已提交到 [microsoft/winget-pkgs PR #509396](https://github.com/microsoft/winget-pkgs/pull/509396) 并更新到 0.2.0，**等待维护者审核/合并**；合并前 `winget install zuoyunlai.DayLens` 不可用。 |
-| **Chocolatey** | 包源在 `packaging/chocolatey/dsh-daylens` 已更新到 0.2.0，`.nupkg` 随 v0.2.0 Release 发布；社区仓库尚未推送（缺 Chocolatey 社区 API key / 新包流程），讨论见 chocolatey-community/chocolatey-packages #2881。 |
+| **GitHub Releases** | [v0.2.1](https://github.com/zuoyunlai/dsh-daylens/releases/tag/v0.2.1) 提供 `dsh-daylens-0.2.1-setup.exe`、便携 zip、Chocolatey `.nupkg`、`sbom.cdx.json` 及各自 `.sha256`。安装器释放到 `%LOCALAPPDATA%\Programs\DayLens`；发现 `dsh` CLI 与 profile 时尝试注册插件；静默参数 `/S`。**安装器目前未做 Authenticode 签名**（Windows 可能显示未知发布者/SmartScreen）。源码与构建脚本在 `installer/`，可运行 `installer\build.ps1` 重新生成。 |
+| **Scoop** | 官方 Extras 因项目尚未达到人气标准（100 stars / 50 forks）未接收；使用作者维护的公开 bucket：`scoop bucket add zuoyunlai https://github.com/zuoyunlai/scoop-bucket` → `scoop install dsh-daylens`（当前 0.2.1）。 |
+| **winget** | manifest 已提交到 [microsoft/winget-pkgs PR #509396](https://github.com/microsoft/winget-pkgs/pull/509396) 并更新到 0.2.1，**等待维护者审核/合并**；合并前 `winget install zuoyunlai.DayLens` 不可用。 |
+| **Chocolatey** | 包源在 `packaging/chocolatey/dsh-daylens` 已更新到 0.2.1，`.nupkg` 随 v0.2.1 Release 发布；社区仓库尚未推送（缺 Chocolatey 社区 API key / 新包流程），讨论见 chocolatey-community/chocolatey-packages #2881。 |
 
 安装并启用后：
 

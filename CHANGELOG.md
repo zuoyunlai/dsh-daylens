@@ -2,6 +2,13 @@
 
 本文件记录面向用户与贡献者的版本变更；完整历史与私有审计报告保存在仓库外/本地 `docs/reports/`（不随 npm 包发布）。
 
+## 0.2.1 — 2026-12-18
+
+### Changed (documentation only; no runtime API changes)
+- README.md updated for 0.2.0 release reality: language switcher, highlights, four distribution channels and their status, encrypted backup / egress log / report feedback data paths, one-click thorough clear, cross-day search boundary, AI master switch and signing/distribution boundaries, 146-test baseline and new module layout.
+- New complete English README (`README.en.md`) with parity for features, privacy posture, install channels, data layout, complete defaults table, cleanup, known boundaries, development/testing and license; `README.md` and `README.en.md` cross-link.
+- `package.json.files` now ships `README.en.md`; npm package includes bilingual README.
+
 ## 0.2.0 — 2026-12-18
 
 ### Added

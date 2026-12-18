@@ -48,10 +48,10 @@ DayLens adds a **DayLens** tab to the DSH right sidebar. A background collector 
 
 ## Install & enable
 
-Recommended: DSH **Plugins → Add plugin** with npm package `dsh-daylens` (latest **0.2.0**), or choose this local directory (link/local). CLI:
+Recommended: DSH **Plugins → Add plugin** with npm package `dsh-daylens` (latest **0.2.1**), or choose this local directory (link/local). CLI:
 
 ```powershell
-dsh plugin add dsh-daylens@0.2.0
+dsh plugin add dsh-daylens@0.2.1
 ```
 
 After installing, a `dsh-daylens` entry is added; reopen a session or refresh the page to see the DayLens tab. For compatibility the data directory remains `~/.dsh/dsh-habit/` and the local API prefix remains `/dsh-habit/api`.
@@ -60,10 +60,10 @@ After installing, a `dsh-daylens` entry is added; reopen a session or refresh th
 
 | Channel | Status / usage |
 | --- | --- |
-| **GitHub Releases** | [v0.2.0](https://github.com/zuoyunlai/dsh-daylens/releases/tag/v0.2.0) ships `dsh-daylens-0.2.0-setup.exe`, portable zip, Chocolatey `.nupkg`, `sbom.cdx.json` and `.sha256` sidecars. The installer extracts to `%LOCALAPPDATA%\Programs\DayLens`; when a `dsh` CLI and profile are found it registers the local folder as a plugin; silent switch `/S`. **The installer is currently unsigned (Authenticode certificate pending)** so Windows may show Unknown publisher/SmartScreen. Source/build script: `installer/`, `installer\build.ps1`. |
-| **Scoop** | Official ScoopInstaller/Extras declined while the project is new (needs 100 stars / 50 forks). Use the author-maintained public bucket: `scoop bucket add zuoyunlai https://github.com/zuoyunlai/scoop-bucket` then `scoop install dsh-daylens` (currently 0.2.0). |
-| **winget** | Manifest submitted in [microsoft/winget-pkgs PR #509396](https://github.com/microsoft/winget-pkgs/pull/509396) and updated to 0.2.0; **awaiting maintainer review/merge**. `winget install zuoyunlai.DayLens` is not yet available until merged. |
-| **Chocolatey** | Package source in `packaging/chocolatey/dsh-daylens` is updated to 0.2.0 and the `.nupkg` is attached to the v0.2.0 Release; not yet pushed to community.chocolatey.org (needs a Chocolatey community API key/new-package process; discussion chocolatey-community/chocolatey-packages #2881). |
+| **GitHub Releases** | [v0.2.1](https://github.com/zuoyunlai/dsh-daylens/releases/tag/v0.2.1) ships `dsh-daylens-0.2.1-setup.exe`, portable zip, Chocolatey `.nupkg`, `sbom.cdx.json` and `.sha256` sidecars. The installer extracts to `%LOCALAPPDATA%\Programs\DayLens`; when a `dsh` CLI and profile are found it registers the local folder as a plugin; silent switch `/S`. **The installer is currently unsigned (Authenticode certificate pending)** so Windows may show Unknown publisher/SmartScreen. Source/build script: `installer/`, `installer\build.ps1`. |
+| **Scoop** | Official ScoopInstaller/Extras declined while the project is new (needs 100 stars / 50 forks). Use the author-maintained public bucket: `scoop bucket add zuoyunlai https://github.com/zuoyunlai/scoop-bucket` then `scoop install dsh-daylens` (currently 0.2.1). |
+| **winget** | Manifest submitted in [microsoft/winget-pkgs PR #509396](https://github.com/microsoft/winget-pkgs/pull/509396) and updated to 0.2.1; **awaiting maintainer review/merge**. `winget install zuoyunlai.DayLens` is not yet available until merged. |
+| **Chocolatey** | Package source in `packaging/chocolatey/dsh-daylens` is updated to 0.2.1 and the `.nupkg` is attached to the v0.2.1 Release; not yet pushed to community.chocolatey.org (needs a Chocolatey community API key/new-package process; discussion chocolatey-community/chocolatey-packages #2881). |
 
 When installed and enabled: the plugin copies `collector/collector.ps1` to the data directory and creates a hidden `launcher.vbs`; writes the per-user autostart entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`; starts one collector instance (single-instance mutex); and reconciles the heartbeat every 30 seconds (restarting on heartbeat loss or script-hash change).
 
