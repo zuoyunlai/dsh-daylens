@@ -534,6 +534,14 @@ window.__ModuleLoader__.load({
       "）": ")",
       "：": ": ",
       "、": ", ",
+      "示例": "Sample",
+      "这里以后会显示你的时间节律": "Your daily rhythm will appear here",
+      "示例：09:00–11:30 写代码 · 14:00–15:00 会议 · 16:00 浏览资料。这只是示例，不是你的数据；开始采集后会自动替换为真实统计，示例不会写入快照。": "Sample: 09:00–11:30 coding · 14:00–15:00 meeting · 16:00 browsing. This is only an example, not your data; once collection starts it will be replaced by real statistics, and the sample is never saved to snapshots.",
+      "收起更多分析": "Collapse more analytics",
+      "展开更多分析（趋势 / 分布 / 时间线 / 搜索）": "Show more analytics (trends / distribution / timeline / search)",
+      "本周复盘 · 本地确定性摘要": "Weekly review · deterministic local summary",
+      "试了：": "Tried: ",
+      "跳过：": "Skipped: ",
       "；": "; ",
       "已是今天": "Already today",
       "已是最早日期": "Earliest available date",
@@ -3070,6 +3078,7 @@ window.__ModuleLoader__.load({
       const [saving, setSaving] = useState(false)
       const [onboardingBusy, setOnboardingBusy] = useState(false)
       const [onboardingError, setOnboardingError] = useState('')
+      const [showOverviewMore, setShowOverviewMore] = useState(false)
       const [settingsRev, setSettingsRev] = useState(0)
       const [refreshRev, setRefreshRev] = useState(0)
       const [draft, setDraft] = useState(null)
@@ -3687,6 +3696,13 @@ window.__ModuleLoader__.load({
 
         visitedViews.overview ? h('div', { className: 'dsh-h-view', 'data-view': 'overview', style: { display: view === 'overview' ? 'flex' : 'none' } },
           h(MemoStatGrid, { agg, lang: I18N.lang }),
+          !(Number(agg.activeMs) > 0) ? h('div', { className: 'dsh-h-card', 'data-demo': 'true', style: { borderStyle: 'dashed' } },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 } },
+              h('span', { className: 'dsh-h-tab-badge', style: { background: 'var(--dsh-h-brand)', color: 'var(--dsh-h-on-brand)' } }, tr('示例')),
+              h('strong', { style: { fontSize: 12 } }, tr('这里以后会显示你的时间节律')),
+            ),
+            h('div', { className: 'dsh-h-faint', style: { lineHeight: 1.55 } }, tr('示例：09:00–11:30 写代码 · 14:00–15:00 会议 · 16:00 浏览资料。这只是示例，不是你的数据；开始采集后会自动替换为真实统计，示例不会写入快照。')),
+          ) : null,
           h('div', { className: 'dsh-h-card' },
             h(MemoRhythmChart, {
               lang: I18N.lang,
@@ -3696,15 +3712,26 @@ window.__ModuleLoader__.load({
               footnote: tr('柱高 = 记录到的活跃 + 空闲时长（空白 = 无记录，不估算）；夜间列有浅底色；悬停/聚焦/点按柱子查看每小时明细。'),
             }),
           ),
+          h(ExperimentCard, {
+            experiments: data.experiments, today: data.today,
+            onResolve: handleResolveExperiment, busy: experimentBusy,
+          }),
+          h('div', { className: 'dsh-h-actions', style: { marginTop: 8 } },
+            h(Button, { variant: 'quiet', onClick: () => setShowOverviewMore((v) => !v) }, showOverviewMore ? tr('收起更多分析') : tr('展开更多分析（趋势 / 分布 / 时间线 / 搜索）')),
+          ),
+          showOverviewMore ? h(React.Fragment, null,
           h(MemoWeeklyTrend, {
             weekly: data.weekly, selectedDate: effectiveDate,
             onSelectDate: goDate,
             lang: I18N.lang,
           }),
-          h(ExperimentCard, {
-            experiments: data.experiments, today: data.today,
-            onResolve: handleResolveExperiment, busy: experimentBusy,
-          }),
+          data.weeklyReview ? h('div', { className: 'dsh-h-card' },
+            h('div', { style: { fontWeight: 700, fontSize: 12, marginBottom: 4 } }, tr('本周复盘 · 本地确定性摘要')),
+            h('div', { className: 'dsh-h-faint', style: { lineHeight: 1.55 } }, data.weeklyReview.text),
+            data.weeklyReview.experiments && data.weeklyReview.experiments.resolved && data.weeklyReview.experiments.resolved.length > 0
+              ? h('div', { style: { marginTop: 6, display: 'flex', flexDirection: 'column', gap: 3 } }, data.weeklyReview.experiments.resolved.map((it, i) => h('div', { key: 'wr-exp-' + i, className: 'dsh-h-faint' }, (it.result === 'tried' ? tr('试了：') : tr('跳过：')) + it.text)))
+              : null,
+          ) : null,
           h(DistributionCard, { agg }),
           h(MemoActivityLanesChart, { agg, date: data.date, today: data.today, now: data.now, lang: I18N.lang }),
           h(MemoFocusBars, { agg, lang: I18N.lang }),
@@ -3736,6 +3763,7 @@ window.__ModuleLoader__.load({
                 ))
               : h('div', { className: 'dsh-h-faint' }, tr('搜索当前日期（') + data.date + tr('）的应用名或窗口标题；只在本地匹配，不调用 AI，结果不会写盘。')),
           ),
+          ) : null,
         ) : null,
 
         visitedViews.ai ? h('div', { className: 'dsh-h-view', 'data-view': 'ai', style: { display: view === 'ai' ? 'flex' : 'none' } },

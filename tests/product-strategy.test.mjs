@@ -8,6 +8,7 @@ import { defaultsFromConfig, validatePatch, ensureDirs, rawPathFor } from '../li
 import { appendEgress, readEgressLog, clearEgressLog } from '../lib/egress-log.js'
 import { createHabitTool } from '../lib/agent-tool.js'
 import { readReportFeedback, saveReportFeedback, FEEDBACK_REASONS } from '../lib/report-feedback.js'
+import { buildWeeklyReview } from '../lib/weekly-review.js'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -114,4 +115,26 @@ test('report feedback is validated, stored locally per date, and clearable via d
   } finally {
     await fs.rm(dir, { recursive: true, force: true })
   }
+})
+
+test('weekly review is deterministic, local and folds in experiment outcomes', () => {
+  const end = '2026-12-18'
+  const days = {}
+  for (const d of ['2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18']) {
+    days[d] = { activeMs: 3600000, switches: 10, longestFocusMs: 1200000, apps: [{ app: 'Code', activeMs: 3600000 }], categories: [{ name: '开发', activeMs: 3600000 }], projects: [] }
+  }
+  const store = { v: 1, items: [
+    { id: 'a', text: '先写 25 分钟', sourceDate: '2026-12-17', targetDate: '2026-12-18', status: 'tried', createdAt: 1, resolvedAt: new Date(2026, 11, 18, 12, 0).getTime() },
+    { id: 'b', text: '关闭通知', sourceDate: '2026-12-18', targetDate: '2026-12-18', status: 'planned', createdAt: 2, resolvedAt: null },
+  ] }
+  const r = buildWeeklyReview({ snapshotDays: days, experimentStore: store, endDate: end })
+  assert.equal(r.kind, 'deterministic_local')
+  assert.equal(r.startDate, '2026-12-12')
+  assert.equal(r.endDate, '2026-12-18')
+  assert.equal(r.daysWithData, 7)
+  assert.equal(r.current.totalActiveMs, 7 * 3600000)
+  assert.equal(r.experiments.counts.tried, 1)
+  assert.equal(r.experiments.counts.planned, 1)
+  assert.match(r.text, /试了 1 个/)
+  assert.equal(r.experiments.resolved[0].text, '先写 25 分钟')
 })
