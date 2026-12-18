@@ -5,6 +5,8 @@
 在 DeepSeek Harness（DSH）右侧栏新增一个「时镜」面板：本机后台记录你每天用电脑时**前台窗口**的应用、标题、时长与空闲，最后由 AI 基于当天统计生成日报和可执行的改进建议。
 
 > 仅支持 Windows 采集器；需要 DSH 0.3.0-rc.2 或更新版本。
+>
+> **隐私口径**：数据本地存储；AI 解读可选。**首次使用需在面板首启卡选择开始方式，未选择前不自动调用 AI**；选择「脱敏 AI 日报」或「AI 仅统计」后，每天 22:00 自动生成日报并把对应内容交给宿主 LLM（脱敏档仍会发脱敏标题，不是“数据绝不出本机”）。可用 AI 总开关关闭全部模型调用。完整数据流、默认值和关闭方式见 [PRIVACY.md](./PRIVACY.md)。
 
 ## 它做什么
 
@@ -12,7 +14,7 @@
 - **诚实的时间口径**：借 ActivityWatch 的 AFK 语义——空闲超阈值时把 AFK 起点回填到最后一次输入（`idleSince`），阈值尾巴不再算活跃；锁屏（WTS `WTSSessionInfoEx`）立即记空闲（锁屏触发起点取检测时刻）。旧样本没有 `idleSince` 时保持原口径兼容。
 - **全天后台**：采集器由 PowerShell 独立运行，并注册当前用户级开机自启（HKCU Run 项 `DSH-Habit-Collector`）；DSH 关掉也照常记录。插件更新 `collector.ps1` 后，宿主通过心跳里的脚本哈希发现旧进程仍在运行旧脚本，会自动重启采集器（无需手动杀进程）。
 - **提醒与休息（默认关闭）**：采集器内置可选的 Windows 系统通知提醒——**夜间收工提醒**（设定时间后仍在活跃时提醒一次，窗口默认到次日 04:00，每晚最多一次，文案带今天已活跃约多少分钟）、**连续使用提醒**（连续活跃达到设定分钟数提醒活动，默认 50 分钟；空闲/锁屏会重置计时）。配套**临时静音**（面板一键静音 1 小时 / 到明早 7 点 / 取消）、**提醒静音时段**、**提醒静音应用**（会议/演示进程在前台时不弹）、**发送测试提醒**；可选的**日报生成后提醒**在每天自动生成日报完成后发一条通知（手动分析不通知）。提醒只依据本地时间、空闲/锁屏状态与前台进程名，不经过 AI、不新增采集内容。
-- **每天 AI 日报**：默认每天 **22:00** 自动生成当天日报；如果那个时间 DSH 没开，下次启动时会补跑前一天。模型调用走 DSH 宿主的 `llm` 服务（跟随当前默认模型，也可在插件配置里指定 provider/model），不新建聊天会话。超时/429/5xx/网络类瞬态错误按 `llmMaxRetries` 指数退避重试；4xx 与模型输出不合法不重试。
+- **每天 AI 日报**：**首次使用在首启卡明确选择后**才会开启每天 **22:00** 自动生成当天日报；如果那个时间 DSH 没开，下次启动时会补跑前一天。选择「仅本地记录」或打开 AI 总开关关闭后，不调用模型、不发送任何内容；本地统计/画像/提醒仍可用。模型调用走 DSH 宿主的 `llm` 服务（跟随当前默认模型，也可在插件配置里指定 provider/model），不新建聊天会话。超时/429/5xx/网络类瞬态错误按 `llmMaxRetries` 指数退避重试；4xx 与模型输出不合法不重试。每次模型请求都会记录本地外发收据（时间/触发方式/模型/字段类别/字符数/结果，不含正文），可在设置「AI 与隐私」查看。
 - **可执行建议**：输出固定结构 JSON（今日概览、专注时段、干扰与碎片、3–5 条带证据的改进建议、明天试一件事），校验后渲染为 Markdown 与 JSON 存入本机。
 - **本地规则分类**：内置开发/文档/沟通/浏览/娱乐预设，可用 JSON 规则自定义层级分类（regex、priority、private）；私有分类与勾选的「排除未分类」会在送入 AI 前整段剔除（面板本地仍可见）。应用/标题/分类时长、标题数量、专注块中位数都进入 AI 上下文。
 - **AI 上下文透明**：payload 带 `coverage`（tracked/active/exported）、`truncation`（top-N 之外多少分钟）、`privacy`（titleMode/withheldMinutes）；面板「查看将发送给 AI 的数据」可预览实际载荷与完整提示词（不调用模型）。`aiTitleMode` 可选 `redacted`（脱敏标题，默认）或 `none`（仅统计、不发任何标题）。
@@ -81,7 +83,9 @@
 | `sampleIntervalMs` | `5000` | 采样间隔（1000–60000） |
 | `idleThresholdSec` | `300` | 超过多少秒无键鼠输入记为空闲 |
 | `analysisTime` | `"22:00"` | 每日自动分析时间（本地时间 HH:MM） |
-| `autoAnalyze` | `true` | 到点自动生成日报 |
+| `autoAnalyze` | `false` | 是否到点自动生成日报；新装需在首启卡选择（另需完成首启 `onboardingDone=true` 才自动运行） |
+| `aiEnabled` | `true` | AI 总开关；关闭后自动/手动分析、画像叙述与 `habit_read` 全部不可用，不调用模型 |
+| `onboardingDone` | `false` | 首启选择是否完成；未完成前不自动外发（新装安全默认） |
 | `useDefaultExclusions` | `true` | 内置隐私排除（常见密码管理器；`InPrivate` / `无痕` / `Incognito` 窗口）；设为 `false` 后只用下面两个列表 |
 | `excludeApps` | `[]` | 在默认排除**之外**追加要排除的应用进程名；面板保存的名单会整体覆盖（可删默认项） |
 | `excludeTitleKeywords` | `[]` | 在默认排除**之外**追加的排除标题关键词；面板保存的名单会整体覆盖 |
@@ -103,7 +107,7 @@
 | `pauseUntil` | `0` | 临时暂停采集的截止毫秒时间戳（0=未暂停）；暂停期间不写 raw、不发自提醒，心跳继续，到点自动恢复 |
 | `appAliases` | `[]` | 应用显示别名数组 `{from, to}`；在排除/隐私规则之后应用，合并应用排行/片段/分类/周报/AI 应用统计；忽略大小写与 `.exe`，`from` 去重，最多 100 条 |
 | `projectRules` | `[]` | 项目规则数组 `{name, regex, priority?}`；忽略大小写匹配应用名或归一化标题；priority 未给=0、后写优先；未命中为「未归属项目」；最多 50 条、name ≤80、regex ≤500、不允许保留名 |
-| `agentToolsEnabled` | `false` | 是否允许 DSH 助手通过只读工具 `habit_read` 读取习惯数据（day 同 AI 可见口径；week 仅数值）；面板「AI 与隐私」也可切换 |
+| `agentToolsEnabled` | `false` | 是否允许 DSH 助手通过只读工具 `habit_read` 读取习惯数据（day 同 AI 可见口径；week 仅数值）；同时受 `aiEnabled` 总开关约束；面板「AI 与隐私」也可切换 |
 | `rawKeepDays` | `14` | 原始采样保留天数，0 = 永久 |
 | `redactLocalReports` | `true` | 渲染后的 Markdown 日报也做一次脱敏 |
 | `redactPatterns` | `[]` | 额外脱敏正则（全局、忽略大小写） |
@@ -136,7 +140,7 @@
 - **今日活跃时长估算**：夜间提醒文案里的“今天已活跃约 X”是采集器从今天 raw 文件中非 idle 样本数 × 采样间隔估算的，未做 `idleSince` 尾部精修与排除图标定；用于提醒文案，与面板/AI 的精确聚合（`aggregateSamples`）可能存在分钟级差异。
 - **提醒设置**：提醒相关字段保存时严格校验（HH:MM、分钟 20–180、静音应用数组最多 100 项等）；`reminderMutedUntil` 是毫秒时间戳。提醒应用名单只用于抑制弹窗，不改变采集或隐私规则；匹配使用隐私处理前的前台进程名（隐私 redact 不影响静音判断）。
 - **每日快照 / 趋势口径**：`state/daily-stats.json` 中 `apps`/`categories`/`hourlyActiveMs` 是本机完整聚合；`ai` 是当时的 AI 可见汇总（数值 + 经隐私过滤的 hourlyActiveMinutes/hourlySwitches/apps/categories；无标题、无私有分类/私有样本时间），用于基线回退和 AI 画像叙述。旧快照 `ai` 无明细且 raw 仍在时 `ensureDailyStats` 会重算一次；raw 已清理的旧快照 `ai` 只有数值，AI 画像只使用这些数值并计入覆盖度。每份快照带 `rulesFingerprint`（sampleInterval/privacy/categories/aliases/projects/redact/aiTitleMode/aiExcludeUncategorized）：设置变化时，有 raw 的历史天自动重算；raw 已清理的旧天清空 `ai` 明细（不可能重算的隐私边界不继续外发），本机聚合保留；当前「有 raw 但当前规则过滤为 0」的基线/周视图不会 fallback 到旧快照。
-- **行为画像 v1 边界**：`GET /dsh-habit/api/portrait?end=YYYY-MM-DD&window=week|month` 只读每日快照；`week` 为选中日期向前 7 个自然日、`month` 为 28 天（近 4 周），不是日历周/月；覆盖不足时 `coverage.daysWithData<windowDays` 并在观察句/面板明确注明，不假装有长期数据。`buildPortrait`（本地面板）使用完整快照；`buildAiPortrait`（AI 叙述）只从快照 `ai` 汇总。画像不做人格/心理诊断、不打效率分；「活跃」只代表窗口前台/非空闲采样，不等于产出。自评/个人目标尚未实现（下一批）。近 7 天趋势取「选中日期」往前 7 个自然日（含选中日），对比它之前的 7 天；缺失日期按 0 计、不计入 `daysWithData`；趋势只读快照、不调用 AI。
+- **行为画像 v1 边界**：`GET /dsh-habit/api/portrait?end=YYYY-MM-DD&window=week|month` 只读每日快照；`week` 为选中日期向前 7 个自然日、`month` 为 28 天（近 4 周），不是日历周/月；覆盖不足时 `coverage.daysWithData<windowDays` 并在观察句/面板明确注明，不假装有长期数据。`buildPortrait`（本地面板）使用完整快照；`buildAiPortrait`（AI 叙述）只从快照 `ai` 汇总。画像不做人格/心理诊断、不打效率分；「活跃」只代表窗口前台/非空闲采样，不等于产出。个人目标与每周自评见上文「自我校准层」，已实现并用于本地画像/可选 AI 画像叙述。近 7 天趋势取「选中日期」往前 7 个自然日（含选中日），对比它之前的 7 天；缺失日期按 0 计、不计入 `daysWithData`；趋势只读快照、不调用 AI。
 - **AI 基线边界**：基线只包含昨日/7 日均值的数值（activeMinutes、appSwitchCount、focus 指标、每日活跃分钟），不包含历史标题或应用名；计算时对过去日期也调用 `buildAiContext` 应用当前隐私口径（private 分类/未分类排除），因此不会把被隐藏的时间计入基线。无历史数据时 `yesterday`/`avg7d` 为 null、`daysWithData=0`。
 - **小实验边界**：同一来源日期（日报日期）只保留一个实验，重复采纳幂等；采纳时 `targetDate` 固定为来源日期的次日；`改天` 把 `targetDate` 顺延到「今天 + 1 天」；`试了/没试` 记录 `resolvedAt`。最近 14 天内已反馈的实验才进入 AI 上下文；只有已反馈的实验（tried/skipped）进入，未反馈的待办不进入。日期比较用本地日历日。
 - **分类工作台边界**：`uncategorizedApps` 是当日未分类样本的聚合明细（最多 20 个应用、每个 Top3 标题），基于排除/隐私处理后的数据；预览只读当前选中日期的 raw，返回 before/after 的未分类总量、分类分布与 diff，不写 overrides/settings；加入草稿后必须点保存设置，服务端保存时再次校验规则。

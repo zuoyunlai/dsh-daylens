@@ -1,0 +1,24 @@
+name: Feature / improvement request
+description: Suggest a focused improvement or report a usability gap
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / job to be done
+      description: What are you trying to accomplish and what is blocking you? Please avoid sharing personal activity data.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution / alternatives
+    validations:
+      required: true
+  - type: textarea
+    id: privacy
+    attributes:
+      label: Privacy impact / data needed
+      description: Does this require new collection, AI egress, or external requests?
+    validations:
+      required: false

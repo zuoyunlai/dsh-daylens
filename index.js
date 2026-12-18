@@ -20,6 +20,7 @@ import { ensureDailyStats } from './lib/snapshots.js'
 import { buildBaseline } from './lib/baseline.js'
 import { readExperimentStore, experimentsForPrompt } from './lib/experiments.js'
 import { createHabitTool } from './lib/agent-tool.js'
+import { appendEgress } from './lib/egress-log.js'
 import { buildPortraitNarrativePrompt } from './lib/portrait-narrative.js'
 import { dayKey, addDaysKey, isValidDate } from './lib/dates.js'
 import { createHabitApi, registerHabitRoutes, httpError } from './lib/api.js'
@@ -202,6 +203,7 @@ export function apply(ctx, config = {}) {
     const task = (async () => {
       try {
         const { settings } = await readEffectiveSettings(dataDir, config)
+        if (settings.aiEnabled === false) throw httpError(403, 'AI 功能已关闭：请先在时镜设置中启用 AI（或使用仅本地记录模式）')
         const existing = await readReport(dataDir, date)
         if (existing && !force && trigger === 'auto') return existing
         const samples = await readSamples(dataDir, date)
@@ -241,7 +243,9 @@ export function apply(ctx, config = {}) {
           const maxRetries = maxRetriesFromConfig(settings.llmMaxRetries)
           let raw = null
           let lastError = null
+          const egressFields = ['stats', 'baseline', 'experiments', ...(settings.aiTitleMode === 'none' ? [] : ['titles'])]
           for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+            const startedAt = Date.now()
             try {
               raw = await collectModelText(llm, {
                 provider: target.provider,
@@ -251,10 +255,20 @@ export function apply(ctx, config = {}) {
                 maxTokens: 8000,
                 ...(reasoningEffort ? { reasoningEffort } : {}),
               }, timeoutMs)
+              await appendEgress(dataDir, {
+                at: startedAt, trigger, kind: 'daily_report', attempt: attempt + 1,
+                provider: target.provider, model: target.model, fields: egressFields,
+                chars: prompt.length, ok: true,
+              })
               lastError = null
               break
             } catch (error) {
               lastError = error
+              await appendEgress(dataDir, {
+                at: startedAt, trigger, kind: 'daily_report', attempt: attempt + 1,
+                provider: target.provider, model: target.model, fields: egressFields,
+                chars: prompt.length, ok: false, error: String(error?.message || error).slice(0, 120),
+              })
               const decision = retryDecision(error, attempt, maxRetries)
               if (!decision.retry) throw error
               await new Promise((resolve) => setTimeout(resolve, decision.delayMs))
@@ -329,11 +343,12 @@ export function apply(ctx, config = {}) {
     if (portraitNarrativeRunning) throw httpError(409, '画像叙述正在生成中，请稍候')
     portraitNarrativeRunning = true
     try {
+      const { settings } = await readEffectiveSettings(dataDir, config)
+      if (settings.aiEnabled === false) throw httpError(403, 'AI 功能已关闭：请先在时镜设置中启用 AI（或使用仅本地记录模式）')
       const llm = optionalService('llm')
       if (!llm || typeof llm.stream !== 'function') throw httpError(503, '宿主 llm 服务不可用，无法生成画像叙述')
       const target = resolveTarget()
       if (!target) throw httpError(503, '没有可用模型（解析不到当前模型选择）')
-      const { settings } = await readEffectiveSettings(dataDir, config)
       const prompt = buildPortraitNarrativePrompt(portrait, { reflection, lang: lang === 'en' ? 'en' : 'zh' })
       let reasoningEffort
       try {
@@ -345,7 +360,9 @@ export function apply(ctx, config = {}) {
       const maxRetries = maxRetriesFromConfig(settings.llmMaxRetries)
       let raw = null
       let lastError = null
+      const egressFields = ['ai_portrait', ...(reflection ? ['user_input'] : [])]
       for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+        const startedAt = Date.now()
         try {
           raw = await collectModelText(llm, {
             provider: target.provider,
@@ -355,10 +372,20 @@ export function apply(ctx, config = {}) {
             maxTokens: 2500,
             ...(reasoningEffort ? { reasoningEffort } : {}),
           }, timeoutMs)
+          await appendEgress(dataDir, {
+            at: startedAt, trigger: 'manual', kind: 'portrait_narrative', attempt: attempt + 1,
+            provider: target.provider, model: target.model, fields: egressFields,
+            chars: prompt.length, ok: true,
+          })
           lastError = null
           break
         } catch (error) {
           lastError = error
+          await appendEgress(dataDir, {
+            at: startedAt, trigger: 'manual', kind: 'portrait_narrative', attempt: attempt + 1,
+            provider: target.provider, model: target.model, fields: egressFields,
+            chars: prompt.length, ok: false, error: String(error?.message || error).slice(0, 120),
+          })
           const decision = retryDecision(error, attempt, maxRetries)
           if (!decision.retry) throw error
           await new Promise((resolve) => setTimeout(resolve, decision.delayMs))
@@ -427,7 +454,8 @@ export function apply(ctx, config = {}) {
         yesterday,
         nowMinutes: now.getHours() * 60 + now.getMinutes(),
         analysisTime: settings.analysisTime,
-        autoAnalyze: settings.autoAnalyze,
+        // First-run safety: no automatic LLM egress until the user completes the consent step.
+        autoAnalyze: settings.autoAnalyze && settings.onboardingDone === true,
         isDone: (d) => reportDates.has(d),
         autoAttempted: (d) => {
           const st = stateMap[d]

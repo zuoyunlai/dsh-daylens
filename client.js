@@ -549,6 +549,42 @@ window.__ModuleLoader__.load({
       " 项派生数据": " derived items",
       "没有可删除的派生数据": "No derived data to delete",
       "再点一次确认删除全部派生数据": "Click again to delete all derived data",
+      "AI 总开关：": "AI master: ",
+      " · 标题：": " · Titles: ",
+      " 字符": " chars",
+      "失败": "failed",
+      "启用 AI 功能": "Enable AI features",
+      "总开关：关闭后不调用模型、不自动生成日报/画像叙述，DSH 助手也不能读取习惯数据；本地采集、统计、画像与提醒仍可用。": "Master switch: when off, no model calls, automatic report/narrative generation, or assistant habit reads are allowed. Local collection, statistics, portraits, and reminders still work.",
+      "最近外发（仅元数据，不含正文）": "Recent AI egress (metadata only, no content)",
+      "暂无外发记录；启用 AI 后每次模型请求都会记录触发方式、模型、字段类别与字符数（不记录正文）。": "No egress recorded yet. When AI is enabled, each model request records its trigger, model, field categories, and character count (never content).",
+      "首次使用设置": "First-run setup",
+      "欢迎使用时镜 · 先选一种开始方式": "Welcome to DayLens · choose how to start",
+      "数据默认保存在本机，时镜不截屏、不记录按键。未选择前不会自动把数据交给 AI；之后可在「设置 → AI 与隐私」随时修改。": "Data stays on this device by default; DayLens never takes screenshots or logs keystrokes. Nothing is sent to AI until you choose; you can change this later in Settings → AI & privacy.",
+      "仅本地记录": "Local-only",
+      "不调用 AI；后台采集默认不自启，纯本地统计与提醒可用。": "No AI calls; background collection does not start automatically. Local stats and reminders remain available.",
+      "脱敏 AI 日报": "Redacted AI daily report",
+      "每天 22:00 自动生成日报；发送聚合统计 + 脱敏标题，开启开机自启。": "Generate a daily report at 22:00; sends aggregate stats + redacted titles, and enables autostart.",
+      "AI 仅统计（不发标题）": "AI stats only (no titles)",
+      "每天 22:00 自动生成日报；只发聚合统计，不发送任何窗口标题。": "Generate a daily report at 22:00; sends aggregate stats only, with no window titles.",
+      "先跳过（仅本地记录）": "Skip for now (local-only)",
+      "保存失败：": "Save failed: ",
+      "已选择仅本地记录：不会调用 AI": "Local-only mode selected: AI will not be called",
+      "已启用 AI 日报（脱敏标题）": "AI daily report enabled with redacted titles",
+      "已启用 AI 日报（仅统计，不发送标题）": "AI daily report enabled with stats only (no titles)",
+      "这份日报对你有用吗？": "Was this report useful?",
+      "仅本地保存 · 不上传": "Saved locally only · not uploaded",
+      "有用": "Useful",
+      "没用": "Not useful",
+      "不准确": "Inaccurate",
+      "无证据": "No evidence",
+      "太泛": "Too generic",
+      "重复": "Repetitive",
+      "冒犯": "Offensive",
+      "感谢反馈：仅保存在本机，不会自动上传": "Thanks for the feedback: saved locally only, never uploaded automatically",
+      "已记录本地反馈：": "Local feedback recorded: ",
+      "（": " (",
+      "）": ")",
+      "、": ", ",
       "删除全部派生数据（日报 / 快照 / 叙述 / 目标 / 自评 / 实验）": "Delete all derived data (reports / snapshots / narratives / goals / self-reviews / experiments)",
       "派生数据清理中…": "Clearing derived data…",
       "派生数据包括日报、每日快照、AI 画像叙述、目标、每周自评、小实验与日报分析状态；原始记录、设置与提醒状态不会被删除。删除不可撤销，需要点两次确认。": "Derived data includes reports, daily snapshots, AI narratives, goals, weekly self-reviews, experiments and analysis state; raw records, settings and reminder state are kept. Deletion is irreversible and requires a second confirmation."
@@ -854,6 +890,15 @@ window.__ModuleLoader__.load({
       '.dsh-h-goal-text{flex:1 1 150px;min-width:0;overflow-wrap:anywhere;font-size:12.5px;line-height:1.55}',
       '.dsh-h-goal-text.is-done{text-decoration:line-through;opacity:.62}',
       '.dsh-h-goal-confirm{font-size:11.5px;color:var(--dsh-h-warn);white-space:nowrap}',
+      /* first-run setup (inline card) */
+      '.dsh-h-onboard{margin-top:10px;padding:10px;border:1px solid var(--dsh-h-border);border-radius:12px;background:var(--dsh-h-sunken);box-shadow:0 1px 3px rgba(0,0,0,.06)}',
+      '.dsh-h-onboard-title{font-size:13px;font-weight:700;color:var(--dsh-h-primary)}',
+      '.dsh-h-onboard-options{display:flex;flex-direction:column;gap:6px;margin-top:8px}',
+      '.dsh-h-onboard-opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:7px 8px;border:1px solid var(--dsh-h-border);border-radius:9px;background:var(--dsh-h-sunken);color:var(--dsh-h-primary);font:inherit;cursor:pointer;white-space:normal;line-height:1.45}',
+      '.dsh-h-onboard-opt strong{font-size:12px;font-weight:700}',
+      '.dsh-h-onboard-opt span{font-size:11px;color:var(--dsh-h-secondary)}',
+      '.dsh-h-onboard-opt:hover{border-color:var(--dsh-h-brand);background:var(--dsh-h-hover)}',
+      '.dsh-h-onboard-opt:disabled{opacity:.6;cursor:default}',
       /* view tabs */
       '.dsh-h-tabs{display:flex;flex-wrap:nowrap;gap:3px;margin-top:12px;padding:3px;border-radius:12px;background:var(--dsh-h-sunken);border:1px solid var(--dsh-h-border)}',
       '.dsh-h-tab{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:2px;min-height:30px;padding:3px 2px;border:0;border-radius:9px;background:transparent;color:var(--dsh-h-secondary);font:inherit;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;text-align:center;line-height:1.3;flex:1 1 0;min-width:0;max-width:100%;overflow:hidden;transition:background-color .12s ease,color .12s ease}',
@@ -1312,7 +1357,9 @@ window.__ModuleLoader__.load({
       return {
         enabled: s.enabled !== false,
         autoStart: s.autoStart !== false,
-        autoAnalyze: s.autoAnalyze !== false,
+        autoAnalyze: s.autoAnalyze === true,
+        aiEnabled: s.aiEnabled !== false,
+        onboardingDone: s.onboardingDone === true,
         analysisTime: s.analysisTime || '22:00',
         redactLocalReports: s.redactLocalReports !== false,
         excludeAppsText: (Array.isArray(s.excludeApps) ? s.excludeApps : []).join('\n'),
@@ -2669,7 +2716,7 @@ window.__ModuleLoader__.load({
       const countJson = (text) => { try { const arr = JSON.parse(String(text || '[]')); return Array.isArray(arr) ? arr.length + tr(' 条') : tr('无效 JSON') } catch (e) { return tr('JSON 有误') } }
       const groupSummaries = {
         collection: (draft ? (draft.enabled ? (pauseNow ? tr('临时暂停至 ') + fmtDateTime(pauseUntilValue) : tr('采集中')) : tr('采集已暂停')) : tr('读取中')) + (draft ? tr(' · 自动日报 ') + (draft.autoAnalyze ? draft.analysisTime : tr('关')) : ''),
-        ai: draft ? tr('标题：') + (draft.aiTitleMode === 'none' ? tr('不发送') : tr('脱敏')) + tr(' · 未分类不进：') + (draft.aiExcludeUncategorized ? tr('开') : tr('关')) + tr(' · 助手：') + (draft.agentToolsEnabled ? tr('开') : tr('关')) : '',
+        ai: draft ? tr('AI 总开关：') + (draft.aiEnabled ? tr('开') : tr('关')) + tr(' · 标题：') + (draft.aiTitleMode === 'none' ? tr('不发送') : tr('脱敏')) + tr(' · 未分类不进：') + (draft.aiExcludeUncategorized ? tr('开') : tr('关')) + tr(' · 助手：') + (draft.agentToolsEnabled ? tr('开') : tr('关')) : '',
         reminders: draft ? tr('夜间 ') + (draft.nightReminderEnabled ? tr('开') : tr('关')) + tr(' · 连续使用 ') + (draft.workBreakReminderEnabled ? tr('开') : tr('关')) + ' · ' + (mutedNow ? tr('静音中') : tr('未静音')) : '',
         rules: draft ? tr('分类 ') + countJson(draft.categoriesText) + tr(' · 项目 ') + countJson(draft.projectRulesText) : '',
         data: tr('原始 ') + (storage.rawFiles || 0) + tr(' 个文件 · ') + fmtBytes(storage.rawBytes) + tr(' · 快照 ') + (storage.snapshotDays || 0) + tr(' 天'),
@@ -2695,6 +2742,7 @@ window.__ModuleLoader__.load({
               title: tr('每天自动生成日报'),
               desc: tr('DSH 当时没开，会在下次启动补跑前一天。'),
               checked: draft.autoAnalyze,
+              disabled: !draft.aiEnabled,
               onChange: (v) => applyDraft({ autoAnalyze: v }),
             }),
             h(Field, {
@@ -2704,7 +2752,7 @@ window.__ModuleLoader__.load({
                 className: 'dsh-h-input',
                 style: { width: 96 },
                 value: draft.analysisTime,
-                disabled: !draft.autoAnalyze,
+                disabled: !draft.autoAnalyze || !draft.aiEnabled,
                 'aria-label': tr('自动分析时间'),
                 onChange: (e) => applyDraft({ analysisTime: e.target.value || '22:00' }),
               }),
@@ -2720,6 +2768,12 @@ window.__ModuleLoader__.load({
 
           h(SettingsGroup, { title: tr('AI 与隐私'), summary: groupSummaries.ai, defaultOpen: false },
             h(SwitchRow, {
+              title: tr('启用 AI 功能'),
+              desc: tr('总开关：关闭后不调用模型、不自动生成日报/画像叙述，DSH 助手也不能读取习惯数据；本地采集、统计、画像与提醒仍可用。'),
+              checked: draft.aiEnabled,
+              onChange: (v) => applyDraft({ aiEnabled: v }),
+            }),
+            h(SwitchRow, {
               title: tr('本地日报也做脱敏'),
               desc: tr('日报 Markdown 也去掉 URL 参数、邮箱和长 Token。'),
               checked: draft.redactLocalReports,
@@ -2730,6 +2784,7 @@ window.__ModuleLoader__.load({
               control: h('select', {
                 className: 'dsh-h-select',
                 value: draft.aiTitleMode,
+                disabled: !draft.aiEnabled,
                 'aria-label': tr('发给 AI 的标题档位'),
                 onChange: (e) => applyDraft({ aiTitleMode: e.target.value }),
               },
@@ -2747,8 +2802,17 @@ window.__ModuleLoader__.load({
               title: tr('允许 DSH 助手读取习惯数据'),
               desc: tr('只读工具 habit_read：day 返回与 AI 日报同源且已按上方隐私设置过滤的上下文，week 仅返回数值摘要；默认关闭，不修改任何数据。'),
               checked: draft.agentToolsEnabled,
+              disabled: !draft.aiEnabled,
               onChange: (v) => applyDraft({ agentToolsEnabled: v }),
             }),
+            h('div', { className: 'dsh-h-faint', style: { marginTop: 6 } },
+              h('div', { style: { fontWeight: 600, marginBottom: 4 } }, tr('最近外发（仅元数据，不含正文）')),
+              Array.isArray(data.egress) && data.egress.length > 0
+                ? data.egress.slice(0, 5).map((e, i) => h('div', { key: 'egress-' + i, style: { lineHeight: 1.6 } },
+                    fmtDateTime(e.at) + ' · ' + (e.trigger || '') + '/' + (e.kind || '') + ' · ' + (e.model || '—') + ' · ' + ((Array.isArray(e.fields) ? e.fields.join('+') : '') || '—') + ' · ' + (Number(e.chars) || 0) + tr(' 字符') + (e.ok === false ? ' · ' + tr('失败') : '')
+                  ))
+                : h('div', null, tr('暂无外发记录；启用 AI 后每次模型请求都会记录触发方式、模型、字段类别与字符数（不记录正文）。')),
+            ),
           ),
 
           h(SettingsGroup, { title: tr('提醒与休息'), summary: groupSummaries.reminders, defaultOpen: false },
@@ -3002,7 +3066,10 @@ window.__ModuleLoader__.load({
       const [actionError, setActionError] = useState('')
       const [notice, setNotice] = useState('')
       const [analyzing, setAnalyzing] = useState(false)
+      const [feedbackBusy, setFeedbackBusy] = useState(false)
       const [saving, setSaving] = useState(false)
+      const [onboardingBusy, setOnboardingBusy] = useState(false)
+      const [onboardingError, setOnboardingError] = useState('')
       const [settingsRev, setSettingsRev] = useState(0)
       const [refreshRev, setRefreshRev] = useState(0)
       const [draft, setDraft] = useState(null)
@@ -3200,6 +3267,23 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function sendReportFeedback(rating, reasons) {
+        if (!data || feedbackBusy) return
+        const target = data.date
+        setFeedbackBusy(true); setActionError(''); setNotice('')
+        try {
+          await postJson('/report-feedback', { date: target, rating, reasons: Array.isArray(reasons) ? reasons : [] })
+          if (!mountedRef.current) return
+          flash(tr('感谢反馈：仅保存在本机，不会自动上传'))
+          await load(dateRef.current || target)
+        } catch (e) {
+          if (!mountedRef.current) return
+          setActionError(String((e && e.message) || e))
+        } finally {
+          if (mountedRef.current) setFeedbackBusy(false)
+        }
+      }
+
       async function handleSaveSettings() {
         if (!draft || saving) return
         setSaving(true); setActionError(''); setNotice('')
@@ -3208,6 +3292,8 @@ window.__ModuleLoader__.load({
             enabled: Boolean(draft.enabled),
             autoStart: Boolean(draft.autoStart),
             autoAnalyze: Boolean(draft.autoAnalyze),
+            aiEnabled: Boolean(draft.aiEnabled),
+            onboardingDone: Boolean(draft.onboardingDone),
             analysisTime: draft.analysisTime,
             redactLocalReports: Boolean(draft.redactLocalReports),
             excludeApps: splitLines(draft.excludeAppsText),
@@ -3246,6 +3332,28 @@ window.__ModuleLoader__.load({
           try { await load(dateRef.current || (data && data.date) || undefined) } catch (ignore) { /* ignore */ }
         } finally {
           if (mountedRef.current) setSaving(false)
+        }
+      }
+
+      async function completeOnboarding(preset) {
+        if (onboardingBusy) return
+        setOnboardingBusy(true); setOnboardingError('')
+        const local = { enabled: true, autoStart: false, autoAnalyze: false, aiEnabled: false, aiTitleMode: 'redacted', agentToolsEnabled: false, onboardingDone: true }
+        const redacted = { enabled: true, autoStart: true, autoAnalyze: true, aiEnabled: true, aiTitleMode: 'redacted', agentToolsEnabled: false, onboardingDone: true }
+        const statsOnly = { enabled: true, autoStart: true, autoAnalyze: true, aiEnabled: true, aiTitleMode: 'none', agentToolsEnabled: false, onboardingDone: true }
+        const patch = preset === 'redacted' ? redacted : preset === 'stats' ? statsOnly : local
+        try {
+          const res = await postJson('/settings', patch)
+          if (!mountedRef.current) return
+          setDraft(pickDraft(res.settings))
+          setData((prev) => prev ? Object.assign({}, prev, { settings: res.settings, collector: Object.assign({}, prev.collector || {}, { sync: res.collector && res.collector.sync }) }) : prev)
+          flash(preset === 'local' ? tr('已选择仅本地记录：不会调用 AI') : preset === 'redacted' ? tr('已启用 AI 日报（脱敏标题）') : tr('已启用 AI 日报（仅统计，不发送标题）'))
+          await load(dateRef.current || (data && data.date) || undefined)
+        } catch (e) {
+          if (!mountedRef.current) return
+          setOnboardingError(String((e && e.message) || e))
+        } finally {
+          if (mountedRef.current) setOnboardingBusy(false)
         }
       }
 
@@ -3554,6 +3662,23 @@ window.__ModuleLoader__.load({
           loadError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', role: 'alert', style: { marginTop: 10 } }, tr('刷新失败：') + loadError) : null,
           actionError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', role: 'alert', style: { marginTop: 10 } }, actionError) : null,
           notice ? h('div', { className: 'dsh-h-banner', role: 'status', 'aria-live': 'polite', style: { marginTop: 10 } }, notice) : null,
+          settings.onboardingDone !== true ? h('div', { className: 'dsh-h-onboard', role: 'region', 'aria-label': tr('首次使用设置') },
+            h('div', { className: 'dsh-h-onboard-title' }, tr('欢迎使用时镜 · 先选一种开始方式')),
+            h('div', { className: 'dsh-h-faint', style: { marginTop: 4, lineHeight: 1.55 } }, tr('数据默认保存在本机，时镜不截屏、不记录按键。未选择前不会自动把数据交给 AI；之后可在「设置 → AI 与隐私」随时修改。')),
+            h('div', { className: 'dsh-h-onboard-options' },
+              h('button', { type: 'button', className: 'dsh-h-onboard-opt', disabled: onboardingBusy, onClick: () => completeOnboarding('local') },
+                h('strong', null, tr('仅本地记录')),
+                h('span', null, tr('不调用 AI；后台采集默认不自启，纯本地统计与提醒可用。'))),
+              h('button', { type: 'button', className: 'dsh-h-onboard-opt', disabled: onboardingBusy, onClick: () => completeOnboarding('redacted') },
+                h('strong', null, tr('脱敏 AI 日报')),
+                h('span', null, tr('每天 22:00 自动生成日报；发送聚合统计 + 脱敏标题，开启开机自启。'))),
+              h('button', { type: 'button', className: 'dsh-h-onboard-opt', disabled: onboardingBusy, onClick: () => completeOnboarding('stats') },
+                h('strong', null, tr('AI 仅统计（不发标题）')),
+                h('span', null, tr('每天 22:00 自动生成日报；只发聚合统计，不发送任何窗口标题。'))),
+            ),
+            h('button', { type: 'button', className: 'dsh-h-btn dsh-h-btn-quiet', disabled: onboardingBusy, style: { marginTop: 8 }, onClick: () => completeOnboarding('local') }, tr('先跳过（仅本地记录）')),
+            onboardingError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', role: 'alert', style: { marginTop: 8 } }, tr('保存失败：') + onboardingError) : null,
+          ) : null,
           h('div', { className: 'dsh-h-tabs', role: 'group', 'aria-label': tr('时镜视图切换') }, tabs.map((t) => h('button', {
             key: 'tab-' + t.key, type: 'button', className: 'dsh-h-tab' + (view === t.key ? ' is-active' : ''),
             'aria-pressed': view === t.key ? 'true' : 'false', onClick: () => switchView(t.key),
@@ -3622,6 +3747,23 @@ window.__ModuleLoader__.load({
             onAdoptExperiment: handleAdoptExperiment, experimentBusy,
             preview, previewLoading, previewError, onOpenPreview: loadPreview, onReloadPreview: loadPreview,
           }),
+          data.report ? h(Section, { title: tr('这份日报对你有用吗？'), meta: tr('仅本地保存 · 不上传') },
+            h('div', { className: 'dsh-h-actions', style: { gap: 6 } },
+              h(Button, { variant: data.reportFeedback && data.reportFeedback.rating === 'useful' ? undefined : 'quiet', disabled: feedbackBusy, onClick: () => sendReportFeedback('useful', []) }, tr('有用')),
+              h(Button, { variant: data.reportFeedback && data.reportFeedback.rating === 'not_useful' ? undefined : 'quiet', disabled: feedbackBusy, onClick: () => sendReportFeedback('not_useful', (data.reportFeedback && data.reportFeedback.reasons) || []) }, tr('没用')),
+            ),
+            data.reportFeedback && data.reportFeedback.rating === 'not_useful' ? h('div', { className: 'dsh-h-actions', style: { gap: 5, marginTop: 6 } },
+              [['inaccurate', '不准确'], ['no_evidence', '无证据'], ['too_generic', '太泛'], ['repetitive', '重复'], ['offensive', '冒犯']].map(([key, label]) => {
+                const selected = Array.isArray(data.reportFeedback.reasons) && data.reportFeedback.reasons.includes(key)
+                return h(Button, { key: 'fb-' + key, variant: selected ? undefined : 'quiet', disabled: feedbackBusy, onClick: () => {
+                  const cur = Array.isArray(data.reportFeedback.reasons) ? data.reportFeedback.reasons : []
+                  const next = selected ? cur.filter((x) => x !== key) : cur.concat(key)
+                  void sendReportFeedback('not_useful', next)
+                } }, tr(label))
+              }),
+            ) : null,
+            data.reportFeedback ? h('div', { className: 'dsh-h-faint', style: { marginTop: 6 } }, tr('已记录本地反馈：') + (data.reportFeedback.rating === 'useful' ? tr('有用') : tr('没用')) + (Array.isArray(data.reportFeedback.reasons) && data.reportFeedback.reasons.length ? tr('（') + data.reportFeedback.reasons.map((x) => tr(({ inaccurate: '不准确', no_evidence: '无证据', too_generic: '太泛', repetitive: '重复', offensive: '冒犯' })[x] || x)).join(tr('、')) + tr('）') : '')) : null,
+          ) : null,
           h(MemoBaselineCompareChart, { date: effectiveDate, preview, previewLoading, previewError, onReload: loadPreview, refreshRev, lang: I18N.lang }),
           diag.modelTarget === null && !reportData ? h('div', { className: 'dsh-h-viz-foot' }, tr('提示：生成日报需要先在 DSH 里选择可用的模型。')) : null,
         ) : null,

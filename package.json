@@ -37,7 +37,10 @@
     "cordis.patch.yml",
     "icon.svg",
     "locale",
-    "README.md"
+    "README.md",
+    "PRIVACY.md",
+    "CONTRIBUTING.md",
+    "CHANGELOG.md"
   ],
   "dependencies": {},
   "peerDependencies": {
