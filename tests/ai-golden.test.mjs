@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildAiContext } from '../lib/ai-context.js'
-import { buildPrompt } from '../lib/analyze.js'
+import { buildPrompt, renderMarkdown } from '../lib/analyze.js'
 
 const T0 = new Date(2026, 11, 18, 9, 0, 0).getTime()
 const STEP = 5000
@@ -71,4 +71,26 @@ test('English report prompt keeps facts, privacy scope and untrusted-data bounda
   assert.match(en, /privacy\.titleMode/)
   assert.match(en, /2026-12-18/)
   assert.ok(!en.includes('请基于这些事实写一份简短的中文日报'))
+})
+
+test('English Markdown renderer renders English headings, labels and footer', () => {
+  const { payload } = buildAiContext({ samples: fixture(), date: '2026-12-18', settings: settings() })
+  const md = renderMarkdown('2026-12-18', {
+    summary: 'Focused morning.', focusBlocks: [{ period: '09:00–10:00', app: 'Code', minutes: 60, note: 'deep work' }],
+    distractions: [], suggestions: [{ title: 'Take a break', detail: 'Walk 5 min', evidence: '09:50 Code' }],
+    tomorrowExperiment: 'Try 25-minute blocks',
+  }, { generatedAt: Date.now(), model: 'mock' }, payload, { lang: 'en' })
+  assert.ok(md.startsWith('# DayLens Daily Report · 2026-12-18'))
+  assert.match(md, /## Overview/)
+  assert.match(md, /## Focus blocks/)
+  assert.match(md, /## Suggestions/)
+  assert.match(md, /Evidence: 09:50 Code/)
+  assert.match(md, /## One experiment for tomorrow/)
+  assert.match(md, /## Data overview/)
+  assert.match(md, /\| App \| Duration \| Share \|/)
+  assert.match(md, /raw records stay on this device/)
+  assert.ok(!/[\u4e00-\u9fff]/.test(md.replace(payload.date, '')))
+  // default remains Chinese for backward compatibility
+  const zh = renderMarkdown('2026-12-18', { summary: 'x', suggestions: [] }, {}, null)
+  assert.ok(zh.startsWith('# 时镜日报 · 2026-12-18'))
 })

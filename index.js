@@ -292,7 +292,7 @@ export function apply(ctx, config = {}) {
             idleMs: agg.idleMs,
             switches: agg.switches,
           }
-          let markdown = renderMarkdown(date, report, meta, payload)
+          let markdown = renderMarkdown(date, report, meta, payload, { lang: lang === 'en' ? 'en' : 'zh' })
           if (settings.redactLocalReports) markdown = redactMarkdown(markdown, settings)
           await writeReport(dataDir, date, { report, markdown, meta })
           await updateAnalysisState((map) => {

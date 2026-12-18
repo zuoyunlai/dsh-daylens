@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { ensureDirs, pathsOf } from '../lib/store.js'
+import { ensureDirs, pathsOf, readOverrides, updateOverrides, rawPathFor, writeReport } from '../lib/store.js'
 import { exportEncryptedBackup, decryptBackup, importEncryptedBackup } from '../lib/backup.js'
 import { buildHealthChecks } from '../lib/health.js'
+import { createHabitApi } from '../lib/api.js'
 
 test('encrypted backup round-trips selected JSON files, excludes raw, rejects wrong passphrase and tamper', async () => {
   const src = await fs.mkdtemp(path.join(os.tmpdir(), 'habit-backup-src-'))
@@ -53,4 +54,30 @@ test('health self-check reports route, AI/collector state and warnings without l
   assert.ok(h3.checks.find((c) => c.id === 'ai' && c.detail.includes('关闭')))
   const h4 = buildHealthChecks({ ...base, collector: { ...base.collector, supported: false } })
   assert.equal(h4.ok, true)
+})
+
+test('clearAllData disables collection/AI, removes raw+derived data and resets safe defaults', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'habit-clear-all-'))
+  try {
+    await ensureDirs(dir)
+    const date = '2026-12-18'
+    await updateOverrides(dir, { enabled: true, autoStart: true, autoAnalyze: true, aiEnabled: true, agentToolsEnabled: true })
+    await fs.writeFile(rawPathFor(dir, date), JSON.stringify({ v: 1, t: Date.now(), app: 'Code', title: 'secret', idle: false }) + '\n', 'utf8')
+    await writeReport(dir, date, { report: { summary: 'x', suggestions: [] }, markdown: '# x', meta: { date } })
+    let reconciled = 0
+    const api = createHabitApi({ dataDir: dir, getConfig: () => ({}), runAnalysis: async () => { throw new Error('no') }, reconcile: async () => { reconciled += 1 } })
+    const res = await api.clearAllData()
+    assert.equal(res.ok, true)
+    assert.ok(res.count >= 2)
+    assert.equal(reconciled, 1)
+    assert.deepEqual(await readOverrides(dir), { enabled: false, autoStart: false, autoAnalyze: false, aiEnabled: false, agentToolsEnabled: false, onboardingDone: false })
+    await assert.rejects(() => fs.readFile(rawPathFor(dir, date), 'utf8'))
+    await assert.rejects(() => fs.readFile(path.join(dir, 'reports', date + '.json'), 'utf8'))
+    const settings = JSON.parse(await fs.readFile(pathsOf(dir).settingsFile, 'utf8'))
+    assert.equal(settings.enabled, false)
+    assert.equal(settings.autoAnalyze, false)
+    assert.equal(settings.autoStart, false)
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true })
+  }
 })
