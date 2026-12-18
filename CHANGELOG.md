@@ -2,6 +2,26 @@
 
 本文件记录面向用户与贡献者的版本变更；完整历史与私有审计报告保存在仓库外/本地 `docs/reports/`（不随 npm 包发布）。
 
+## 0.2.0 — 2026-12-18
+
+### Added
+- 三步首启向导与三档开始方式（仅本地记录 / 脱敏 AI 日报 / AI 仅统计），首启前不自动调用 AI；`aiEnabled` AI 总开关同时约束日报、手动分析、画像叙述与 `habit_read`。
+- 本地外发收据（`state/egress.json`，仅时间/触发方式/模型/字段类别/字符数/结果，不含正文）；设置页显示最近外发。
+- 日报质量本地反馈（有用 / 没用 + 5 类原因）；确定性本地周复盘摘要与实验疗效列表；日报证据「定位本地证据」回概览核对。
+- 概览零数据示例卡与渐进披露「展开更多分析」；常用规则模板下拉（项目/隐私），填入 JSON 草稿后保存。
+- 跨日活动搜索（当前日期/近 7/14/30 天）；日报 CSV 汇总（防公式注入）与 Markdown 导出。
+- AES-256-GCM + scrypt 口令加密本地备份/导入（不含原始采样与标题）；设置页「运行自检」health checks；一键彻底清除全部本机数据并重置安全默认。
+- 用户点击式「检查更新」（仅点击时访问 npm registry，无后台自动检查）；`tests/collector-smoke.ps1` 真实单样本采集器冒烟；`scripts/generate-sbom.mjs` CycloneDX 1.5 SBOM。
+- 英文日报提示词与英文 Markdown 日报模板（手动分析跟随英文 UI；自动任务默认中文）；AI 金标回归测试。
+
+### Changed
+- 新装 `autoAnalyze` 默认 `false`、`onboardingDone` 默认 `false`（既有用户完成首启前自动日报暂停；已有显式 AI 手动能力保留但受总开关约束）。
+- 升级文档：README / PRIVACY.md / CONTRIBUTING.md / CHANGELOG.md 进入 npm 包；issue/PR 模板与 Windows CI（check、tests、collector 语法与单样本冒烟）。
+
+### Fixed
+- 修正 README 过时的「自评/个人目标尚未实现」；隐私口径统一为本地存储、AI 可选、redacted 仍发送脱敏标题。
+- 日报与画像叙述重试也逐次记录外发收据；关闭 AI 后相关请求明确返回错误且不外发。
+
 ## 0.1.1 — 2026-12-17
 
 ### Added

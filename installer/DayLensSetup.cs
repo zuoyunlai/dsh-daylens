@@ -12,7 +12,7 @@ namespace DayLensSetup
     internal static class Program
     {
         private const string AppName = "DayLens";
-        private const string AppVersion = "0.1.1";
+        private const string AppVersion = "0.2.0";
         private const string Publisher = "zuoyunlai";
 
         private static int Main(string[] args)
