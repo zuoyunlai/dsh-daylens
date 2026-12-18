@@ -36,3 +36,6 @@ jobs:
             exit 1
           }
           Write-Host "collector.ps1 parsed OK"
+      - name: Collector one-sample smoke test (isolated temp data dir)
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/collector-smoke.ps1

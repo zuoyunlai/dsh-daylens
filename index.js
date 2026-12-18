@@ -26,6 +26,8 @@ import { dayKey, addDaysKey, isValidDate } from './lib/dates.js'
 import { createHabitApi, registerHabitRoutes, httpError } from './lib/api.js'
 import * as collectorControl from './lib/collector-control.js'
 
+const APP_VERSION = createRequire(import.meta.url)('./package.json').version
+
 /** Keep the same id as cordis.patch.yml. */
 export const name = 'dsh-daylens'
 
@@ -195,7 +197,7 @@ export function apply(ctx, config = {}) {
     })
   }
 
-  async function runAnalysis(date, { trigger = 'manual', force = false } = {}) {
+  async function runAnalysis(date, { trigger = 'manual', force = false, lang } = {}) {
     await ready
     if (!isValidDate(date)) throw httpError(400, '日期格式应为 YYYY-MM-DD')
     if (runtime.running.has(date)) throw httpError(409, '这一天的分析正在进行中，请稍候')
@@ -231,7 +233,7 @@ export function apply(ctx, config = {}) {
           const experimentStore = await readExperimentStore(dataDir)
           const experiments = experimentsForPrompt(experimentStore, { today: date })
           const { payload } = buildAiContext({ samples, date, settings, fullAgg: agg, baseline, experiments })
-          const prompt = buildPrompt(payload)
+          const prompt = buildPrompt(payload, { lang: lang === 'en' ? 'en' : 'zh' })
           let reasoningEffort
           try {
             const info = await llm.resolveModelInfo?.(target.provider, target.model)
@@ -476,6 +478,7 @@ export function apply(ctx, config = {}) {
     }
   }
 
+  runtime.appVersion = APP_VERSION
   const api = createHabitApi({ dataDir, getConfig: () => config, runAnalysis, reconcile: reconcileCollector, runtime, runPortraitNarrative })
 
   // Optional read-only assistant tool. Registered when the tools service is available; execute()

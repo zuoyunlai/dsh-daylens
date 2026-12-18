@@ -562,9 +562,43 @@ window.__ModuleLoader__.load({
       "导入加密备份": "Import encrypted backup",
       "导入中…": "Importing…",
       "AES-256-GCM 本地加密文件；包含设置覆盖/每日快照/目标/自评/实验/画像叙述/日报反馈，不含原始采样与标题。导入会覆盖同名文件，请先自行保留旧备份。": "Local AES-256-GCM encrypted file; includes settings overrides, daily snapshots, goals, self-reviews, experiments, portrait narratives, and report feedback. No raw samples or titles. Import overwrites files with the same names; keep an old backup first.",
+      "检查更新": "Check for updates",
+      "检查中…": "Checking…",
+      "仅在你点击时访问 npm registry；不会后台自动检查": "Visits npm registry only when you click; no background checks",
+      "发现新版本 ": "New version available: ",
+      "（当前 ": " (current ",
+      "已是最新版本 ": "Up to date ",
+      "已彻底清除本机数据并重置设置": "All local data cleared and settings reset",
+      "再点一次：清除全部本机数据并重置设置": "Click again: clear all local data and reset settings",
+      "彻底清除全部本机数据并重置设置": "Erase all local data and reset settings",
+      "彻底清除会：停止采集并移除开机自启、关闭 AI、删除全部原始记录/日报/快照/叙述/目标/自评/实验/对话反馈与外发日志，并把设置重置为本地安全默认。不可撤销；需要点两次确认。": "Erase all will: stop collection and remove autostart, disable AI, delete all raw records/reports/snapshots/narratives/goals/self-reviews/experiments/report feedback/egress log, and reset settings to safe local-only defaults. Irreversible; requires two clicks.",
+      "清除中…": "Clearing…",
       "运行自检": "Self-check",
       "正常": "OK",
       "有提示": "warnings",
+      "下一步：选择隐私方式": "Next: choose privacy mode",
+      "欢迎使用时镜 · 先了解两件事": "Welcome to DayLens · two things to know",
+      "1）只记录前台窗口的应用名、标题、时长与空闲，不截屏、不记录按键、不读剪贴板。2）数据默认保存在本机；AI 解读是可选功能，未选择前不会自动把数据交给 AI。": "1) Records only foreground app name, window title, duration, and idle time. No screenshots, keystrokes, or clipboard access. 2) Data stays on this device by default; AI is optional and nothing is sent to AI before you choose.",
+      "选择一种开始方式（之后可随时在设置里修改）": "Choose how to start (you can change this later in Settings)",
+      "上一步": "Back",
+      "下一步：确认开始": "Next: confirm and start",
+      "确认开始方式": "Confirm your starting mode",
+      "仅本地记录：不调用 AI、不自动开启开机自启；本地统计与提醒可用。": "Local-only: no AI calls, autostart stays off by default; local stats and reminders remain available.",
+      "脱敏 AI 日报：每天 22:00 自动生成日报，发送聚合统计 + 脱敏窗口标题，并开启开机自启。": "Redacted AI daily report: at 22:00 daily, sends aggregate stats + redacted window titles, and enables autostart.",
+      "AI 仅统计（不发标题）：每天 22:00 自动生成日报，只发送聚合统计，不发送任何窗口标题，并开启开机自启。": "AI stats only (no titles): at 22:00 daily, sends aggregate stats only, no window titles, and enables autostart.",
+      "完成并开始": "Finish and start",
+      "规则模板": "Rule templates",
+      "选择常用规则模板…": "Choose a rule template…",
+      "项目模板：开发": "Project template: Development",
+      "项目模板：文档写作": "Project template: Writing",
+      "项目模板：沟通会议": "Project template: Communication & meetings",
+      "隐私模板：金融标题脱敏": "Privacy template: redact finance titles",
+      "隐私模板：密码/密钥标题脱敏": "Privacy template: redact password/secret titles",
+      "填入规则草稿": "Add to rules draft",
+      "模板只填入下方 JSON 草稿，不会立即生效；请检查后点「保存设置」。": "Templates only add to the JSON draft below; nothing takes effect until you review and click Save settings.",
+      "定位本地证据": "Locate local evidence",
+      "日报证据（本地核对）：": "Report evidence (local check): ",
+      "关闭": "Close",
       "；": "; ",
       "已是今天": "Already today",
       "已是最早日期": "Earliest available date",
@@ -929,6 +963,7 @@ window.__ModuleLoader__.load({
       '.dsh-h-onboard-opt strong{font-size:12px;font-weight:700}',
       '.dsh-h-onboard-opt span{font-size:11px;color:var(--dsh-h-secondary)}',
       '.dsh-h-onboard-opt:hover{border-color:var(--dsh-h-brand);background:var(--dsh-h-hover)}',
+      '.dsh-h-onboard-opt.is-selected{border-color:var(--dsh-h-brand);box-shadow:inset 0 0 0 1px var(--dsh-h-brand)}',
       '.dsh-h-onboard-opt:disabled{opacity:.6;cursor:default}',
       /* view tabs */
       '.dsh-h-tabs{display:flex;flex-wrap:nowrap;gap:3px;margin-top:12px;padding:3px;border-radius:12px;background:var(--dsh-h-sunken);border:1px solid var(--dsh-h-border)}',
@@ -1992,7 +2027,10 @@ window.__ModuleLoader__.load({
             h('span', { className: 'dsh-h-sug-title' }, s.title || ''),
           ),
           h('div', { className: 'dsh-h-sug-detail' }, s.detail || ''),
-          s.evidence ? h('div', { className: 'dsh-h-evidence' }, tr('证据：') + s.evidence) : null,
+          s.evidence ? h('div', { className: 'dsh-h-evidence' },
+            tr('证据：') + s.evidence,
+            props.onJumpEvidence ? h('button', { type: 'button', className: 'dsh-h-btn dsh-h-btn-quiet', style: { marginLeft: 6, padding: '1px 6px', fontSize: 11 }, onClick: () => props.onJumpEvidence(s.evidence) }, tr('定位本地证据')) : null,
+          ) : null,
         )),
         suggestions.length > 2 ? h('div', { className: 'dsh-h-actions' },
           h(Button, { variant: 'quiet', onClick: () => setShowAllSuggestions((v) => !v) }, showAllSuggestions ? tr('收起建议（只看前 2 条）') : tr('展开全部 ') + suggestions.length + tr(' 条建议')),
@@ -2185,6 +2223,7 @@ window.__ModuleLoader__.load({
           experiments: props.experiments,
           onAdoptExperiment: props.onAdoptExperiment,
           experimentBusy: props.experimentBusy,
+          onJumpEvidence: props.onJumpEvidence,
         }) : null,
         h(PreviewPanel, {
           preview: props.preview,
@@ -2714,6 +2753,25 @@ window.__ModuleLoader__.load({
       const data = props.data
       const diag = props.diag || {}
       const applyDraft = props.applyDraft
+      const [ruleTemplate, setRuleTemplate] = useState('')
+      const RULE_TEMPLATE_ITEMS = {
+        proj_dev: ['projectRulesText', { name: '项目 · 开发', regex: 'Code|Cursor|Visual Studio|WebStorm|IntelliJ|PyCharm|Sublime|Neovim|Vim|HBuilder', priority: 10 }],
+        proj_docs: ['projectRulesText', { name: '项目 · 文档写作', regex: 'Word|WPS|Notion|Obsidian|Typora|语雀|飞书文档|Markdown', priority: 10 }],
+        proj_comms: ['projectRulesText', { name: '项目 · 沟通会议', regex: '微信|企业微信|钉钉|飞书|Slack|Teams|Discord|Zoom|腾讯会议|Meet', priority: 10 }],
+        privacy_finance: ['privacyRulesText', { pattern: '银行|网银|支付宝|微信支付|信用卡|招商|工商银行|建设银行|农业银行', field: 'title', action: 'redact', replacement: '[金融已隐藏]' }],
+        privacy_secrets: ['privacyRulesText', { pattern: '密码|password|passwd|secret|token|验证码', field: 'title', action: 'redact', replacement: '[敏感已隐藏]' }],
+      }
+      const applyRuleTemplate = () => {
+        const spec = RULE_TEMPLATE_ITEMS[ruleTemplate]
+        if (!spec || !draft) return
+        const [field, item] = spec
+        let arr
+        try { arr = JSON.parse(String(draft[field] || '[]')) } catch (e) { arr = [] }
+        if (!Array.isArray(arr)) arr = []
+        const encoded = JSON.stringify(item)
+        if (!arr.some((x) => JSON.stringify(x) === encoded)) arr.push(item)
+        applyDraft({ [field]: JSON.stringify(arr, null, 2) })
+      }
       const rs = data.reminderState || {}
       const mutedUntil = draft ? (Number(draft.reminderMutedUntil) || 0) : 0
       const mutedNow = mutedUntil > Date.now()
@@ -2728,6 +2786,7 @@ window.__ModuleLoader__.load({
       const storage = data.storage || {}
       const [confirmClear, setConfirmClear] = useState('')
       const [confirmDerived, setConfirmDerived] = useState('')
+      const [confirmClearAll, setConfirmClearAll] = useState(false)
       const clearTriggerRefs = useRef({})
       const clearConfirmRef = useRef(null)
       const pendingClearFocusRef = useRef(null)
@@ -2940,6 +2999,21 @@ window.__ModuleLoader__.load({
           ),
 
           h(SettingsGroup, { title: tr('规则'), summary: groupSummaries.rules, defaultOpen: false },
+            h('div', { className: 'dsh-h-actions', style: { gap: 6, marginBottom: 6 } },
+              h('select', {
+                className: 'dsh-h-select', style: { flex: '1 1 150px', minWidth: 0 }, value: ruleTemplate, 'aria-label': tr('规则模板'),
+                onChange: (e) => setRuleTemplate(e.target.value),
+              },
+                h('option', { value: '' }, tr('选择常用规则模板…')),
+                h('option', { value: 'proj_dev' }, tr('项目模板：开发')),
+                h('option', { value: 'proj_docs' }, tr('项目模板：文档写作')),
+                h('option', { value: 'proj_comms' }, tr('项目模板：沟通会议')),
+                h('option', { value: 'privacy_finance' }, tr('隐私模板：金融标题脱敏')),
+                h('option', { value: 'privacy_secrets' }, tr('隐私模板：密码/密钥标题脱敏')),
+              ),
+              h(Button, { variant: 'quiet', disabled: !ruleTemplate, onClick: applyRuleTemplate }, tr('填入规则草稿')),
+            ),
+            h('div', { className: 'dsh-h-faint', style: { fontSize: 11, marginBottom: 6 } }, tr('模板只填入下方 JSON 草稿，不会立即生效；请检查后点「保存设置」。')),
             h(Field, {
               label: tr('分类规则（JSON 数组；name 用 > 分层，regex 忽略大小写匹配应用名或标题，priority 可省略，private: true 不进 AI）'),
               control: h('textarea', {
@@ -3022,6 +3096,12 @@ window.__ModuleLoader__.load({
                 (c.status === 'ok' ? '✓ ' : c.status === 'info' ? 'ℹ ' : '⚠ ') + String(c.detail || '')
               )),
             ) : null,
+            h('div', { className: 'dsh-h-actions', style: { gap: 6, marginBottom: 6 } },
+              h(Button, { variant: 'quiet', disabled: Boolean(props.updateBusy), onClick: props.onCheckUpdate }, props.updateBusy ? tr('检查中…') : tr('检查更新')),
+              h('span', { className: 'dsh-h-faint', style: { fontSize: 11 } }, tr('仅在你点击时访问 npm registry；不会后台自动检查')),
+              props.updateInfo ? h('span', { className: 'dsh-h-faint', style: { fontSize: 11 } },
+                props.updateInfo.updateAvailable ? tr('发现新版本 ') + props.updateInfo.latest + tr('（当前 ') + props.updateInfo.current + tr('）') : tr('已是最新版本 ') + (props.updateInfo.current || '')) : null,
+            ),
             h('div', { className: 'dsh-h-faint' }, tr('原始记录 ') + (storage.rawFiles || 0) + tr(' 个文件 · ') + fmtBytes(storage.rawBytes) + tr('；日报 ') + (storage.reportFiles || 0) + tr(' 个 · ') + fmtBytes(storage.reportBytes) + tr('；每日快照 ') + (storage.snapshotDays || 0) + tr(' 天')),
             h('div', { className: 'dsh-h-actions' },
               h(Button, { variant: 'quiet', onClick: () => props.onExport('settings'), disabled: Boolean(props.exportBusy) }, props.exportBusy === 'settings' ? tr('导出中…') : tr('导出设置 JSON')),
@@ -3060,6 +3140,13 @@ window.__ModuleLoader__.load({
               confirmDerived ? h(Button, { variant: 'quiet', onClick: () => setConfirmDerived(''), disabled: Boolean(props.derivedBusy) }, tr('取消')) : null,
             ),
             h('div', { className: 'dsh-h-faint' }, tr('派生数据包括日报、每日快照、AI 画像叙述、目标、每周自评、小实验与日报分析状态；原始记录、设置与提醒状态不会被删除。删除不可撤销，需要点两次确认。')),
+            h('div', { className: 'dsh-h-actions', style: { marginTop: 6 } },
+              confirmClearAll
+                ? h(Button, { variant: 'danger', disabled: props.clearAllBusy, onClick: () => { setConfirmClearAll(false); props.onClearAll() } }, props.clearAllBusy ? tr('清除中…') : tr('再点一次：清除全部本机数据并重置设置'))
+                : h(Button, { variant: 'quiet', disabled: props.clearAllBusy, onClick: () => setConfirmClearAll(true) }, tr('彻底清除全部本机数据并重置设置')),
+              confirmClearAll ? h(Button, { variant: 'quiet', onClick: () => setConfirmClearAll(false), disabled: props.clearAllBusy }, tr('取消')) : null,
+            ),
+            h('div', { className: 'dsh-h-faint' }, tr('彻底清除会：停止采集并移除开机自启、关闭 AI、删除全部原始记录/日报/快照/叙述/目标/自评/实验/对话反馈与外发日志，并把设置重置为本地安全默认。不可撤销；需要点两次确认。')),
           ),
 
           (diag.initError || diag.tickError || diag.syncError)
@@ -3119,7 +3206,10 @@ window.__ModuleLoader__.load({
       const [saving, setSaving] = useState(false)
       const [onboardingBusy, setOnboardingBusy] = useState(false)
       const [onboardingError, setOnboardingError] = useState('')
+      const [onboardingStep, setOnboardingStep] = useState(0)
+      const [onboardingChoice, setOnboardingChoice] = useState('local')
       const [showOverviewMore, setShowOverviewMore] = useState(false)
+      const [evidenceJump, setEvidenceJump] = useState(null)
       const [settingsRev, setSettingsRev] = useState(0)
       const [refreshRev, setRefreshRev] = useState(0)
       const [draft, setDraft] = useState(null)
@@ -3133,8 +3223,11 @@ window.__ModuleLoader__.load({
       const [exportBusy, setExportBusy] = useState('')
       const [backupPass, setBackupPass] = useState('')
       const [backupBusy, setBackupBusy] = useState('')
+      const [updateInfo, setUpdateInfo] = useState(null)
+      const [updateBusy, setUpdateBusy] = useState(false)
       const [clearBusy, setClearBusy] = useState('')
       const [derivedBusy, setDerivedBusy] = useState(false)
+      const [clearAllBusy, setClearAllBusy] = useState(false)
       const [searchQuery, setSearchQuery] = useState('')
       const [searchDays, setSearchDays] = useState(1)
       const [searchResults, setSearchResults] = useState(null)
@@ -3299,6 +3392,11 @@ window.__ModuleLoader__.load({
         if (rootRef.current) { try { rootRef.current.scrollTop = 0 } catch (ignore) { /* ignore */ } }
       }
 
+      function handleJumpEvidence(evidence) {
+        setEvidenceJump(String(evidence || ''))
+        switchView('overview')
+      }
+
       async function handleAnalyze() {
         if (!data || analyzing) return
         const target = data.date
@@ -3306,7 +3404,7 @@ window.__ModuleLoader__.load({
         analyzeAbortRef.current = controller
         setAnalyzing(true); setActionError(''); setNotice('')
         try {
-          await postJson('/analyze', { date: target, force: true }, Object.assign({ long: true }, controller ? { signal: controller.signal } : {}))
+          await postJson('/analyze', { date: target, force: true, lang: I18N.lang }, Object.assign({ long: true }, controller ? { signal: controller.signal } : {}))
           if (!mountedRef.current) return
           flash(tr('日报已生成'))
           await load(dateRef.current || target)
@@ -3552,6 +3650,19 @@ window.__ModuleLoader__.load({
         input.click()
       }
 
+      async function handleCheckUpdate() {
+        if (updateBusy) return
+        setUpdateBusy(true); setActionError(''); setNotice('')
+        try {
+          const res = await request('/version-check', { timeoutMs: 12000 })
+          if (mountedRef.current) setUpdateInfo(res)
+        } catch (e) {
+          if (mountedRef.current) setActionError(String((e && e.message) || e))
+        } finally {
+          if (mountedRef.current) setUpdateBusy(false)
+        }
+      }
+
       async function handleClearRaw(scope) {
         if (!data || clearBusy) return
         setClearBusy(scope); setActionError(''); setNotice('')
@@ -3579,6 +3690,22 @@ window.__ModuleLoader__.load({
           if (mountedRef.current) setActionError(String((e && e.message) || e))
         } finally {
           if (mountedRef.current) setDerivedBusy(false)
+        }
+      }
+
+      async function handleClearAllData() {
+        if (clearAllBusy) return
+        setClearAllBusy(true); setActionError(''); setNotice('')
+        try {
+          const res = await postJson('/data/clear-all', {})
+          if (!mountedRef.current) return
+          setDraft(null)
+          flash(res.note || tr('已彻底清除本机数据并重置设置'))
+          await load(dateRef.current || (data && data.date) || undefined)
+        } catch (e) {
+          if (mountedRef.current) setActionError(String((e && e.message) || e))
+        } finally {
+          if (mountedRef.current) setClearAllBusy(false)
         }
       }
 
@@ -3766,20 +3893,40 @@ window.__ModuleLoader__.load({
           actionError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', role: 'alert', style: { marginTop: 10 } }, actionError) : null,
           notice ? h('div', { className: 'dsh-h-banner', role: 'status', 'aria-live': 'polite', style: { marginTop: 10 } }, notice) : null,
           settings.onboardingDone !== true ? h('div', { className: 'dsh-h-onboard', role: 'region', 'aria-label': tr('首次使用设置') },
-            h('div', { className: 'dsh-h-onboard-title' }, tr('欢迎使用时镜 · 先选一种开始方式')),
-            h('div', { className: 'dsh-h-faint', style: { marginTop: 4, lineHeight: 1.55 } }, tr('数据默认保存在本机，时镜不截屏、不记录按键。未选择前不会自动把数据交给 AI；之后可在「设置 → AI 与隐私」随时修改。')),
-            h('div', { className: 'dsh-h-onboard-options' },
-              h('button', { type: 'button', className: 'dsh-h-onboard-opt', disabled: onboardingBusy, onClick: () => completeOnboarding('local') },
-                h('strong', null, tr('仅本地记录')),
-                h('span', null, tr('不调用 AI；后台采集默认不自启，纯本地统计与提醒可用。'))),
-              h('button', { type: 'button', className: 'dsh-h-onboard-opt', disabled: onboardingBusy, onClick: () => completeOnboarding('redacted') },
-                h('strong', null, tr('脱敏 AI 日报')),
-                h('span', null, tr('每天 22:00 自动生成日报；发送聚合统计 + 脱敏标题，开启开机自启。'))),
-              h('button', { type: 'button', className: 'dsh-h-onboard-opt', disabled: onboardingBusy, onClick: () => completeOnboarding('stats') },
-                h('strong', null, tr('AI 仅统计（不发标题）')),
-                h('span', null, tr('每天 22:00 自动生成日报；只发聚合统计，不发送任何窗口标题。'))),
-            ),
-            h('button', { type: 'button', className: 'dsh-h-btn dsh-h-btn-quiet', disabled: onboardingBusy, style: { marginTop: 8 }, onClick: () => completeOnboarding('local') }, tr('先跳过（仅本地记录）')),
+            h('div', { className: 'dsh-h-onboard-title' }, tr('首次使用设置') + ' · ' + (onboardingStep + 1) + '/3'),
+            onboardingStep === 0 ? h('div', null,
+              h('div', { style: { fontSize: 12.5, fontWeight: 700, marginTop: 6 } }, tr('欢迎使用时镜 · 先了解两件事')),
+              h('div', { className: 'dsh-h-faint', style: { marginTop: 4, lineHeight: 1.55 } }, tr('1）只记录前台窗口的应用名、标题、时长与空闲，不截屏、不记录按键、不读剪贴板。2）数据默认保存在本机；AI 解读是可选功能，未选择前不会自动把数据交给 AI。')),
+              h('div', { className: 'dsh-h-actions', style: { marginTop: 8 } },
+                h(Button, { variant: 'primary', onClick: () => setOnboardingStep(1) }, tr('下一步：选择隐私方式')),
+                h(Button, { variant: 'quiet', disabled: onboardingBusy, onClick: () => completeOnboarding('local') }, tr('先跳过（仅本地记录）')),
+              ),
+            ) : null,
+            onboardingStep === 1 ? h('div', null,
+              h('div', { style: { fontSize: 12.5, fontWeight: 700, marginTop: 6 } }, tr('选择一种开始方式（之后可随时在设置里修改）')),
+              h('div', { className: 'dsh-h-onboard-options' },
+                [['local', '仅本地记录', '不调用 AI；后台采集默认不自启，纯本地统计与提醒可用。'],
+                 ['redacted', '脱敏 AI 日报', '每天 22:00 自动生成日报；发送聚合统计 + 脱敏标题，开启开机自启。'],
+                 ['stats', 'AI 仅统计（不发标题）', '每天 22:00 自动生成日报；只发聚合统计，不发送任何窗口标题。']].map(([key, title, desc]) => h('button', {
+                  key: 'ob-' + key, type: 'button', className: 'dsh-h-onboard-opt' + (onboardingChoice === key ? ' is-selected' : ''), disabled: onboardingBusy, onClick: () => setOnboardingChoice(key),
+                }, h('strong', null, tr(title)), h('span', null, tr(desc)))),
+              ),
+              h('div', { className: 'dsh-h-actions', style: { marginTop: 8 } },
+                h(Button, { variant: 'quiet', onClick: () => setOnboardingStep(0) }, tr('上一步')),
+                h(Button, { variant: 'primary', onClick: () => setOnboardingStep(2) }, tr('下一步：确认开始')),
+              ),
+            ) : null,
+            onboardingStep === 2 ? h('div', null,
+              h('div', { style: { fontSize: 12.5, fontWeight: 700, marginTop: 6 } }, tr('确认开始方式')),
+              h('div', { className: 'dsh-h-faint', style: { marginTop: 4, lineHeight: 1.55 } },
+                (onboardingChoice === 'local' ? tr('仅本地记录：不调用 AI、不自动开启开机自启；本地统计与提醒可用。')
+                  : onboardingChoice === 'redacted' ? tr('脱敏 AI 日报：每天 22:00 自动生成日报，发送聚合统计 + 脱敏窗口标题，并开启开机自启。')
+                    : tr('AI 仅统计（不发标题）：每天 22:00 自动生成日报，只发送聚合统计，不发送任何窗口标题，并开启开机自启。'))),
+              h('div', { className: 'dsh-h-actions', style: { marginTop: 8 } },
+                h(Button, { variant: 'quiet', onClick: () => setOnboardingStep(1), disabled: onboardingBusy }, tr('上一步')),
+                h(Button, { variant: 'primary', onClick: () => completeOnboarding(onboardingChoice), disabled: onboardingBusy }, onboardingBusy ? tr('保存中…') : tr('完成并开始')),
+              ),
+            ) : null,
             onboardingError ? h('div', { className: 'dsh-h-banner', 'data-tone': 'error', role: 'alert', style: { marginTop: 8 } }, tr('保存失败：') + onboardingError) : null,
           ) : null,
           h('div', { className: 'dsh-h-tabs', role: 'group', 'aria-label': tr('时镜视图切换') }, tabs.map((t) => h('button', {
@@ -3789,6 +3936,10 @@ window.__ModuleLoader__.load({
         ),
 
         visitedViews.overview ? h('div', { className: 'dsh-h-view', 'data-view': 'overview', style: { display: view === 'overview' ? 'flex' : 'none' } },
+          evidenceJump ? h('div', { className: 'dsh-h-banner', role: 'status', style: { display: 'flex', gap: 6, alignItems: 'flex-start', justifyContent: 'space-between' } },
+            h('div', null, tr('日报证据（本地核对）：') + evidenceJump),
+            h(Button, { variant: 'quiet', onClick: () => setEvidenceJump(null) }, tr('关闭')),
+          ) : null,
           h(MemoStatGrid, { agg, lang: I18N.lang }),
           !(Number(agg.activeMs) > 0) ? h('div', { className: 'dsh-h-card', 'data-demo': 'true', style: { borderStyle: 'dashed' } },
             h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 } },
@@ -3877,6 +4028,7 @@ window.__ModuleLoader__.load({
             onCopy: handleCopy, copied, experiments: data.experiments,
             onAdoptExperiment: handleAdoptExperiment, experimentBusy,
             preview, previewLoading, previewError, onOpenPreview: loadPreview, onReloadPreview: loadPreview,
+            onJumpEvidence: handleJumpEvidence,
           }),
           data.report ? h(Section, { title: tr('这份日报对你有用吗？'), meta: tr('仅本地保存 · 不上传') },
             h('div', { className: 'dsh-h-actions', style: { gap: 6 } },
@@ -3909,7 +4061,9 @@ window.__ModuleLoader__.load({
             onTestReminder: handleTestReminder, onMuteReminders: handleMuteReminders,
             onPauseCollection: handlePauseCollection, onExport: handleExport, exportBusy,
             onClearRaw: handleClearRaw, clearBusy, onClearDerived: handleClearDerived, derivedBusy, onSave: handleSaveSettings,
+            clearAllBusy, onClearAll: handleClearAllData,
             backupPass, backupBusy, onBackupPass: setBackupPass, onBackupExport: handleBackupExport, onBackupImport: handleBackupImport,
+            updateInfo, updateBusy, onCheckUpdate: handleCheckUpdate,
             onRevert: (s) => setDraft(pickDraft(s)),
             onClearMessages: () => { setActionError(''); setNotice('') },
             notice, actionError,
