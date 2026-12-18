@@ -84,6 +84,7 @@ test('habit_read obeys the AI master switch and audits successful reads', async 
 
 test('product docs: stale boundary claim is gone, privacy/contributing/changelog exist and match new defaults', async () => {
   const readme = await fs.readFile(path.join(ROOT, 'README.md'), 'utf8')
+  const readmeEn = await fs.readFile(path.join(ROOT, 'README.en.md'), 'utf8')
   const privacy = await fs.readFile(path.join(ROOT, 'PRIVACY.md'), 'utf8')
   const contributing = await fs.readFile(path.join(ROOT, 'CONTRIBUTING.md'), 'utf8')
   const changelog = await fs.readFile(path.join(ROOT, 'CHANGELOG.md'), 'utf8')
@@ -92,6 +93,13 @@ test('product docs: stale boundary claim is gone, privacy/contributing/changelog
   assert.match(readme, /\| `aiEnabled` \| `true` \|/)
   assert.match(readme, /\| `onboardingDone` \| `false` \|/)
   assert.match(readme, /PRIVACY\.md/)
+  assert.match(readme, /README\.en\.md/)
+  assert.match(readmeEn, /\[简体中文\]\(\.\/README\.md\)/)
+  assert.match(readmeEn, /0\.2\.0/)
+  assert.match(readmeEn, /PRIVACY\.md/)
+  assert.match(readmeEn, /scoop bucket add zuoyunlai/)
+  assert.match(readmeEn, /winget-pkgs\/pull\/509396/)
+  assert.match(readmeEn, /146 tests/)
   assert.match(privacy, /外发收据|外发记录/)
   assert.match(privacy, /aiEnabled/)
   assert.ok(contributing.length > 200)

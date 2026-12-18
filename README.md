@@ -1,5 +1,7 @@
 # dsh-daylens · 时镜 DayLens（npm 包名 `dsh-daylens`）
 
+**简体中文** | [English](./README.en.md)
+
 > **时镜 / DayLens** —— 时间去向与行为画像，一面照见时间花在哪里的镜子。
 
 在 DeepSeek Harness（DSH）右侧栏新增一个「时镜」面板：本机后台记录你每天用电脑时**前台窗口**的应用、标题、时长与空闲，最后由 AI 基于当天统计生成日报和可执行的改进建议。
@@ -7,6 +9,15 @@
 > 仅支持 Windows 采集器；需要 DSH 0.3.0-rc.2 或更新版本。
 >
 > **隐私口径**：数据本地存储；AI 解读可选。**首次使用需在面板首启卡选择开始方式，未选择前不自动调用 AI**；选择「脱敏 AI 日报」或「AI 仅统计」后，每天 22:00 自动生成日报并把对应内容交给宿主 LLM（脱敏档仍会发脱敏标题，不是“数据绝不出本机”）。可用 AI 总开关关闭全部模型调用。完整数据流、默认值和关闭方式见 [PRIVACY.md](./PRIVACY.md)。
+
+## 0.2.0 亮点
+
+- **三步首启**：先说明采集/隐私边界，再选「仅本地记录 / 脱敏 AI 日报 / AI 仅统计（不发标题）」，最后确认开始；未确认前不自动外发。
+- **AI 总开关 + 外发收据**：`aiEnabled=false` 同时关闭自动/手动日报、画像叙述与 `habit_read`；每次模型请求只把时间、触发方式、模型、字段类别、字符数、结果写入本地 `state/egress.json`，**不记正文**。
+- **本地复盘闭环**：日报「有用/没用 + 原因」本地反馈；确定性周复盘摘要 + 实验疗效列表；日报建议证据可「定位本地证据」。
+- **更好用**：概览零数据示例卡与渐进披露；规则模板下拉（项目/隐私）；跨日搜索（近 7/14/30 天）；运行自检；一键彻底清除并重置安全默认。
+- **数据可控**：日报 CSV（防公式注入）/ Markdown 导出；AES-256-GCM + scrypt 口令加密本地备份/导入（不含原始采样与标题）；用户点击式检查更新；CycloneDX SBOM。
+- **英文日报**：英文 UI 手动分析使用英文提示词与英文 Markdown 模板；UI 全量中英双语。
 
 ## 它做什么
 
@@ -42,9 +53,22 @@
 
 ## 安装与启用
 
-推荐在 DSH 的 **插件（Plugins）→ 添加插件（Add plugin）** 里安装 npm 包 `dsh-daylens`，或选择本目录（本地目录安装 / link）。安装后会插入一行 `dsh-daylens`，重新打开会话或刷新页面即可在右侧栏看到「时镜」标签页。为兼容已有安装，数据目录仍为 `~/.dsh/dsh-habit/`，本机 API 路由仍为 `/dsh-habit/api`。
+推荐在 DSH 的 **插件（Plugins）→ 添加插件（Add plugin）** 里安装 npm 包 `dsh-daylens`（当前最新 **0.2.0**），或选择本目录（本地目录安装 / link）。命令行也可：
 
-也可以从 GitHub Releases 下载 Windows 安装包 `dsh-daylens-<版本>-setup.exe`（实验性分发方式）：安装器把插件文件释放到 `%LOCALAPPDATA%\Programs\DayLens`；若本机找到 `dsh` CLI 和已有 DSH profile，会尝试把该目录注册为插件（静默安装参数 `/S`）。安装包的源码与构建脚本在 `installer/`，可运行 `installer\build.ps1` 重新生成。
+```powershell
+dsh plugin add dsh-daylens@0.2.0
+```
+
+安装后会插入一行 `dsh-daylens`，重新打开会话或刷新页面即可在右侧栏看到「时镜」标签页。为兼容已有安装，数据目录仍为 `~/.dsh/dsh-habit/`，本机 API 路由仍为 `/dsh-habit/api`。
+
+### 其他安装渠道（2026-12-18 状态）
+
+| 渠道 | 状态 / 用法 |
+| --- | --- |
+| **GitHub Releases** | [v0.2.0](https://github.com/zuoyunlai/dsh-daylens/releases/tag/v0.2.0) 提供 `dsh-daylens-0.2.0-setup.exe`、便携 zip、Chocolatey `.nupkg`、`sbom.cdx.json` 及各自 `.sha256`。安装器释放到 `%LOCALAPPDATA%\Programs\DayLens`；发现 `dsh` CLI 与 profile 时尝试注册插件；静默参数 `/S`。**安装器目前未做 Authenticode 签名**（Windows 可能显示未知发布者/SmartScreen）。源码与构建脚本在 `installer/`，可运行 `installer\build.ps1` 重新生成。 |
+| **Scoop** | 官方 Extras 因项目尚未达到人气标准（100 stars / 50 forks）未接收；使用作者维护的公开 bucket：`scoop bucket add zuoyunlai https://github.com/zuoyunlai/scoop-bucket` → `scoop install dsh-daylens`（当前 0.2.0）。 |
+| **winget** | manifest 已提交到 [microsoft/winget-pkgs PR #509396](https://github.com/microsoft/winget-pkgs/pull/509396) 并更新到 0.2.0，**等待维护者审核/合并**；合并前 `winget install zuoyunlai.DayLens` 不可用。 |
+| **Chocolatey** | 包源在 `packaging/chocolatey/dsh-daylens` 已更新到 0.2.0，`.nupkg` 随 v0.2.0 Release 发布；社区仓库尚未推送（缺 Chocolatey 社区 API key / 新包流程），讨论见 chocolatey-community/chocolatey-packages #2881。 |
 
 安装并启用后：
 
@@ -73,6 +97,8 @@
 | `state/self-reviews.json` | 每周自评（items 以周一 `YYYY-MM-DD` 为键；energy/satisfaction 为 1–5 或 null，note ≤500 字，updatedAt） |
 | `state/toast-request.json` | 待发的系统通知请求（面板“测试提醒”或日报完成通知排队；采集器取走即删） |
 | `state/toasts/` | 采集器投递通知时的临时载荷文件（通常即用即删） |
+| `state/egress.json` | 本地外发收据：每次模型请求的时间/触发方式/类型/provider/model/字段类别/字符数/结果（**不含正文/标题**；最多保留 300 条） |
+| `state/report-feedback.json` | 日报质量本地反馈（按日期保存有用/没用 + 原因标签；不上传） |
 | `collector.ps1` / `launcher.vbs` | 部署到数据目录的采集器副本与隐藏启动器 |
 
 面板主区还包含**「自我画像」**（近 7 天 / 近 4 周切换、覆盖度、观察句、24 小时节律、分类/应用/项目结构、区间实验反馈、**自我校准卡**：个人目标与每周自评；手动的「生成 AI 画像叙述」按钮与缓存展示）。面板设置可改：采集开关、开机自启、自动分析开关与时间、本地日报脱敏、排除应用、排除标题关键词、隐私规则（JSON）、分类规则（JSON）、**项目规则（JSON）**与**分类规则工作台**（未分类 Top 应用 → 试算 → 加入规则草稿）、**应用别名**（每行 `原进程名 => 显示名`）、发给 AI 的标题档位、未分类是否进 AI、**允许 DSH 助手读取习惯数据**；**提醒与休息**里还有夜间收工提醒（开关 + 开始/结束时间）、连续使用提醒（开关 + 分钟数）、报告生成后提醒、提醒静音时段、提醒静音应用、发送测试提醒、静音 1 小时 / 静音到明早 7 点 / 取消静音，并显示最近一次提醒状态；采集与通知里可**临时暂停采集**（30 分钟/1 小时/恢复）；**数据管理**里显示 raw/日报占用与快照天数、导出设置/全部日报 JSON、**导出研究数据 JSON（匿名，含处理后采样）**、两步确认删除今日/全部原始记录。采样间隔、空闲阈值、保留天数、脱敏正则、默认分类开关、模型/超时/重试次数、提醒默认值在插件配置（`cordis.patch.yml` 的 `config`）里改；提醒在面板保存后写入 `settings.json` 的 `reminders` 块，采集器每轮读取；暂停状态写入 `settings.json.pauseUntil`。
@@ -123,10 +149,15 @@
 
 - **暂停**：面板设置里关闭「开启采集」并保存 → 采集器停止、开机自启项被移除；已有数据保留，可继续回看。
 - **仅暂停今天**：目前没有单独的“暂停今天”开关；可在面板里切换采集开关。
-- **彻底清理**：先在面板关闭采集，再删除 `~/.dsh/dsh-habit/` 目录，并在 DSH 插件管理里移除 `dsh-daylens` bundle（数据目录仍是 `~/.dsh/dsh-habit/`）。若自启项残留，可手动删除注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下的 `DSH-Habit-Collector`。
+- **一键彻底清除**：设置 → 数据管理 →「彻底清除全部本机数据并重置设置」（两步确认）；会停止采集、移除自启、关闭 AI，删除 raw/日报/快照/叙述/目标/自评/实验/反馈/外发日志，并把设置重置为本地安全默认（需要重新首启）。此操作不可撤销。
+- **手动彻底清理**：先在面板关闭采集，再删除 `~/.dsh/dsh-habit/` 目录，并在 DSH 插件管理里移除 `dsh-daylens` bundle（数据目录仍是 `~/.dsh/dsh-habit/`）。若自启项残留，可手动删除注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下的 `DSH-Habit-Collector`。
 
 ## 已知边界
 
+- **AI 总开关与首启边界**：`aiEnabled=false` 时自动/手动分析、画像叙述与 `habit_read` 都拒绝调用/返回数据；新装 `autoAnalyze=false`、`onboardingDone=false`，既有用户在完成首启选择前自动日报暂停（手动分析仍可用且受总开关约束）。外发收据只记录元数据，不含 prompt/正文/标题；重试也逐次计入；清派生数据/彻底清除会清理收据。
+- **加密备份边界**：备份文件使用 AES-256-GCM + scrypt 口令加密，只包含设置覆盖/每日快照/目标/自评/实验/画像叙述/日报反馈，**不含 raw 原始采样与标题**；口令丢失无法恢复；导入会覆盖同名文件，请保留旧备份；跨版本 schema 不保证自动兼容。
+- **英文内容层边界**：UI 文案与新功能文案中英双语；英文 UI 手动分析发送英文提示词并生成英文 Markdown/内容；自动定时分析默认中文（宿主后台无界面语言），画像叙述按请求语言缓存；报告正文由模型生成，英文质量依赖所选模型。
+- **分发边界**：安装器当前未签名（Authenticode 证书待购/身份核验），可能触发 SmartScreen/未知发布者；winget 等待维护者审核；Scoop 使用作者自有 bucket（官方 Extras 人气门槛未达）；Chocolatey 社区尚未推送；`检查更新` 仅用户点击时访问 npm registry，无后台检查；GitHub Actions 本地已通过 collector 单样本 smoke 与 146 项单测。
 - 采集器只支持 Windows；在 DSH 未运行时无法生成日报（但采集继续），下次启动会补跑前一天。
 - 同一时间只对“当前前台窗口”采样；多窗口并排时只记录正在交互的那个窗口。
 - 浏览器窗口按窗口标题记录，不读取 URL、标签页列表或页面内容。
@@ -148,7 +179,7 @@
 - **小实验边界**：同一来源日期（日报日期）只保留一个实验，重复采纳幂等；采纳时 `targetDate` 固定为来源日期的次日；`改天` 把 `targetDate` 顺延到「今天 + 1 天」；`试了/没试` 记录 `resolvedAt`。最近 14 天内已反馈的实验才进入 AI 上下文；只有已反馈的实验（tried/skipped）进入，未反馈的待办不进入。日期比较用本地日历日。
 - **分类工作台边界**：`uncategorizedApps` 是当日未分类样本的聚合明细（最多 20 个应用、每个 Top3 标题），基于排除/隐私处理后的数据；预览只读当前选中日期的 raw，返回 before/after 的未分类总量、分类分布与 diff，不写 overrides/settings；加入草稿后必须点保存设置，服务端保存时再次校验规则。
 - **数据管理与暂停边界**：`pauseUntil` 只在采集器循环中判断：暂停期间跳过 raw 写入并清空 idleSince/连续计时，自动提醒不触发；已排队的测试/日报通知仍按队列处理；心跳继续用于存活检测；到点自动恢复，**不停止采集器、不移除开机自启**。删除原始记录（today/all）只删 `raw/YYYY-MM-DD.jsonl`，日报、每日快照、设置、提醒/实验状态都保留；另有 `POST /dsh-habit/api/data/clear-derived`（scope=all|reports|snapshots|narratives|calibration|experiments）清理派生数据：只删日报/快照/AI 叙述/目标/自评/实验/分析状态，不删 raw、settings、reminders。两类删除都不可撤销，UI 均需两次确认。导出是本地 JSON（settings 含 overrides + effectiveSettings；reports 含每份 report/markdown/meta），不包含 raw 明细。
-- **搜索边界**：搜索只查当前选中日期的 raw（复用 `prepareItems` 之后的 items）；排除名单、隐私 `drop` 的内容不可被搜到，`redact` 的标题只能匹配到替换文本；空查询返回空；搜索词最多 80 字符、最多返回 30 段（按时长取前 30 后按时间排序）；结果不写盘、不调用 AI。
+- **搜索边界**：搜索默认查当前选中日期，可选近 7/14/30 天（跨日按开始时间倒序、最多返回 60 段；单日仍限制 30 段）；复用 `prepareItems` 之后的隐私/排除/别名过滤，排除名单与 `drop` 内容不可被搜到，`redact` 标题只能匹配替换文本；空查询返回空；搜索词最多 80 字符；跨日结果带日期；结果不写盘、不调用 AI。
 - **应用别名边界**：别名在排除与隐私规则之后应用——排除名单/隐私 `drop` 仍看原始进程名；若隐私把 app redact 成替换值，别名只匹配替换后的值；别名影响 app 统计、片段、分类匹配（用别名后的 app 分类）、未分类明细、快照、周报、AI 可见应用；raw 不写回；别名 `from` 规范化（trim/lower/去 .exe）后重复会保存失败。
 - **项目维度边界**：项目由用户规则定义，不是自动识别的项目/任务；同一窗口时间只归一个项目（priority 决定，后写优先）；未命中全部进入「未归属项目」，可在设置里看画像的项目结构后补规则。项目归属不改变 raw；隐私过滤/排除/别名在其之前生效；本地快照存完整项目，`ai` 与 AI 可见汇总只含通过隐私过滤后的项目。项目规则没有单独的工作台/试算面板，只提供 JSON 文本域与保存校验（单测覆盖坏规则 400）；归类变化后今天的快照在下次 overview/tick 重算，历史快照依赖 raw mtime 刷新（raw 已清理的旧快照不追溯重算项目）。
 - **自我校准边界**：目标是本地自由文本，不设提醒/截止/自动推进；每周自评按周一归周（周日属于前一个周一开的周），同周再次保存覆盖；精力/满意度 1–5 可空，全空保存会删除该周；是主观自述，不进入客观统计/趋势/提醒/搜索/研究导出；AI 画像叙述只在用户手动点击生成时把 active goals、已完成数、本周/区间自评作为 `userInput` 发出，并明确标注为用户自述。只有周视图口径的“选中日期所在周”自评；月视图列出区间内保存的自评周数。没有自评/目标时 AI 不得编造。
@@ -161,7 +192,11 @@
 cd dsh-habit
 npm run check          # node --check 所有入口（仓库目录名仍是 dsh-habit）
 npm test               # 单元测试（node --test --test-isolation=none）
+npm run sbom           # 生成 CycloneDX 1.5 SBOM → dist/sbom.cdx.json
+pwsh -NoProfile -ExecutionPolicy Bypass -File tests/collector-smoke.ps1   # 真实采集器单样本冒烟（Windows）
 ```
+
+当前测试基线：**146 tests / 146 pass / 0 fail**（`tests/*.test.mjs`）；另有 `tests/collector-smoke.ps1` 与 `.github/workflows/ci.yml`（Windows runner：语法检查、全量测试、PowerShell 解析、collector 单样本冒烟）。发布走 GitHub Actions Trusted Publishing（`publish.yml`，release published / workflow_dispatch），不要在本地直接 `npm publish`。
 
 目录结构：
 
@@ -170,6 +205,9 @@ index.js                Host 插件：路由、调度、LLM 调用、采集器�
 client.js               右侧栏面板（React，经 DSH Client 模块加载器）
 lib/                    store / aggregate / ai-context / categories / privacy / retry / reminders / snapshots / weekly / baseline / experiments / category-workbench / search / aliases / projects / goals / self-reviews / portrait / portrait-narrative / research-export / agent-view / agent-tool / analyze / schedule / api / collector-control / dates
 collector/collector.ps1 Windows PowerShell 5.1 采集器（ASCII 源码）
+installer/              Windows 安装器 C# 源码与 build.ps1（csc 编译）
+packaging/chocolatey/   Chocolatey 源（nuspec + install/uninstall）
+scripts/generate-sbom.mjs CycloneDX 1.5 SBOM 生成器
 tests/                  单元测试
 locale/zh.json, en.json 插件管理页标题与描述
 icon.svg                插件图标
