@@ -231,3 +231,11 @@ test('audit P1-6/P1-7: package manifest keeps private docs out of npm pack and d
   assert.equal(pkg.dsh.disclosure.llmEgress.includes('两类触发'), true)
   assert.equal((raw.match(/"license":/g) || []).length, 1)
 })
+
+test('DSH compatibility range covers 0.4.0-rc.1 and keeps the 0.3.0 baseline', async () => {
+  const pkg = JSON.parse(await fs.readFile(path.join(ROOT, 'package.json'), 'utf8'))
+  const expected = '>=0.3.0-rc.2 <0.5.0-0'
+  assert.equal(pkg.engines?.dsh, expected)
+  assert.equal(pkg.peerDependencies?.['@deepseek-ai/dsh'], expected)
+  assert.equal(pkg.peerDependencies?.['@deepseek-ai/dsh-client-ui-sidebar-right'], expected)
+})

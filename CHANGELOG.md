@@ -2,6 +2,14 @@
 
 本文件记录面向用户与贡献者的版本变更；完整历史与私有审计报告保存在仓库外/本地 `docs/reports/`（不随 npm 包发布）。
 
+## 0.2.2 — 2026-12-29
+
+### Fixed
+- 放宽 DSH 兼容范围到 `>=0.3.0-rc.2 <0.5.0-0`（`engines.dsh`、`@deepseek-ai/dsh` peer 与可选的右侧栏 peer 同步），支持 DSH 0.4.0-rc.1；对照 0.4.0 升级指南与宿主源码，未发现时镜使用的接口有破坏性变更。
+
+### Changed (docs and version carriers only; no runtime API changes)
+- 中英文 README 的 DSH 版本要求同步为 0.3.0-rc.2 至 0.4.x，测试基线更新为 147 项；版本载体（安装器、Issue 模板、PRIVACY、Chocolatey 源、中英 README）同步到 0.2.2。
+
 ## 0.2.1 — 2026-12-18
 
 ### Changed (documentation only; no runtime API changes)

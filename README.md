@@ -6,7 +6,7 @@
 
 在 DeepSeek Harness（DSH）右侧栏新增一个「时镜」面板：本机后台记录你每天用电脑时**前台窗口**的应用、标题、时长与空闲，最后由 AI 基于当天统计生成日报和可执行的改进建议。
 
-> 仅支持 Windows 采集器；需要 DSH 0.3.0-rc.2 或更新版本。
+> 仅支持 Windows 采集器；需要 DSH 0.3.0-rc.2 至 0.4.x（声明范围 `>=0.3.0-rc.2 <0.5.0-0`，已在 0.4.0-rc.1 核对）。
 >
 > **隐私口径**：数据本地存储；AI 解读可选。**首次使用需在面板首启卡选择开始方式，未选择前不自动调用 AI**；选择「脱敏 AI 日报」或「AI 仅统计」后，每天 22:00 自动生成日报并把对应内容交给宿主 LLM（脱敏档仍会发脱敏标题，不是“数据绝不出本机”）。可用 AI 总开关关闭全部模型调用。完整数据流、默认值和关闭方式见 [PRIVACY.md](./PRIVACY.md)。
 
@@ -53,10 +53,10 @@
 
 ## 安装与启用
 
-推荐在 DSH 的 **插件（Plugins）→ 添加插件（Add plugin）** 里安装 npm 包 `dsh-daylens`（当前最新 **0.2.1**），或选择本目录（本地目录安装 / link）。命令行也可：
+推荐在 DSH 的 **插件（Plugins）→ 添加插件（Add plugin）** 里安装 npm 包 `dsh-daylens`（当前最新 **0.2.2**），或选择本目录（本地目录安装 / link）。命令行也可：
 
 ```powershell
-dsh plugin add dsh-daylens@0.2.1
+dsh plugin add dsh-daylens@0.2.2
 ```
 
 安装后会插入一行 `dsh-daylens`，重新打开会话或刷新页面即可在右侧栏看到「时镜」标签页。为兼容已有安装，数据目录仍为 `~/.dsh/dsh-habit/`，本机 API 路由仍为 `/dsh-habit/api`。
@@ -65,10 +65,10 @@ dsh plugin add dsh-daylens@0.2.1
 
 | 渠道 | 状态 / 用法 |
 | --- | --- |
-| **GitHub Releases** | [v0.2.1](https://github.com/zuoyunlai/dsh-daylens/releases/tag/v0.2.1) 提供 `dsh-daylens-0.2.1-setup.exe`、便携 zip、Chocolatey `.nupkg`、`sbom.cdx.json` 及各自 `.sha256`。安装器释放到 `%LOCALAPPDATA%\Programs\DayLens`；发现 `dsh` CLI 与 profile 时尝试注册插件；静默参数 `/S`。**安装器目前未做 Authenticode 签名**（Windows 可能显示未知发布者/SmartScreen）。源码与构建脚本在 `installer/`，可运行 `installer\build.ps1` 重新生成。 |
-| **Scoop** | 官方 Extras 因项目尚未达到人气标准（100 stars / 50 forks）未接收；使用作者维护的公开 bucket：`scoop bucket add zuoyunlai https://github.com/zuoyunlai/scoop-bucket` → `scoop install dsh-daylens`（当前 0.2.1）。 |
-| **winget** | manifest 已提交到 [microsoft/winget-pkgs PR #509396](https://github.com/microsoft/winget-pkgs/pull/509396) 并更新到 0.2.1，**等待维护者审核/合并**；合并前 `winget install zuoyunlai.DayLens` 不可用。 |
-| **Chocolatey** | 包源在 `packaging/chocolatey/dsh-daylens` 已更新到 0.2.1，`.nupkg` 随 v0.2.1 Release 发布；社区仓库尚未推送（缺 Chocolatey 社区 API key / 新包流程），讨论见 chocolatey-community/chocolatey-packages #2881。 |
+| **GitHub Releases** | [v0.2.2](https://github.com/zuoyunlai/dsh-daylens/releases/tag/v0.2.2) 提供 `dsh-daylens-0.2.2-setup.exe`、便携 zip、Chocolatey `.nupkg`、`sbom.cdx.json` 及各自 `.sha256`。安装器释放到 `%LOCALAPPDATA%\Programs\DayLens`；发现 `dsh` CLI 与 profile 时尝试注册插件；静默参数 `/S`。**安装器目前未做 Authenticode 签名**（Windows 可能显示未知发布者/SmartScreen）。源码与构建脚本在 `installer/`，可运行 `installer\build.ps1` 重新生成。 |
+| **Scoop** | 官方 Extras 因项目尚未达到人气标准（100 stars / 50 forks）未接收；使用作者维护的公开 bucket：`scoop bucket add zuoyunlai https://github.com/zuoyunlai/scoop-bucket` → `scoop install dsh-daylens`（当前 0.2.2）。 |
+| **winget** | manifest 已提交到 [microsoft/winget-pkgs PR #509396](https://github.com/microsoft/winget-pkgs/pull/509396) 并更新到 0.2.2，**等待维护者审核/合并**；合并前 `winget install zuoyunlai.DayLens` 不可用。 |
+| **Chocolatey** | 包源在 `packaging/chocolatey/dsh-daylens` 已更新到 0.2.2，`.nupkg` 随 v0.2.2 Release 发布；社区仓库尚未推送（缺 Chocolatey 社区 API key / 新包流程），讨论见 chocolatey-community/chocolatey-packages #2881。 |
 
 安装并启用后：
 
@@ -157,7 +157,7 @@ dsh plugin add dsh-daylens@0.2.1
 - **AI 总开关与首启边界**：`aiEnabled=false` 时自动/手动分析、画像叙述与 `habit_read` 都拒绝调用/返回数据；新装 `autoAnalyze=false`、`onboardingDone=false`，既有用户在完成首启选择前自动日报暂停（手动分析仍可用且受总开关约束）。外发收据只记录元数据，不含 prompt/正文/标题；重试也逐次计入；清派生数据/彻底清除会清理收据。
 - **加密备份边界**：备份文件使用 AES-256-GCM + scrypt 口令加密，只包含设置覆盖/每日快照/目标/自评/实验/画像叙述/日报反馈，**不含 raw 原始采样与标题**；口令丢失无法恢复；导入会覆盖同名文件，请保留旧备份；跨版本 schema 不保证自动兼容。
 - **英文内容层边界**：UI 文案与新功能文案中英双语；英文 UI 手动分析发送英文提示词并生成英文 Markdown/内容；自动定时分析默认中文（宿主后台无界面语言），画像叙述按请求语言缓存；报告正文由模型生成，英文质量依赖所选模型。
-- **分发边界**：安装器当前未签名（Authenticode 证书待购/身份核验），可能触发 SmartScreen/未知发布者；winget 等待维护者审核；Scoop 使用作者自有 bucket（官方 Extras 人气门槛未达）；Chocolatey 社区尚未推送；`检查更新` 仅用户点击时访问 npm registry，无后台检查；GitHub Actions 本地已通过 collector 单样本 smoke 与 146 项单测。
+- **分发边界**：安装器当前未签名（Authenticode 证书待购/身份核验），可能触发 SmartScreen/未知发布者；winget 等待维护者审核；Scoop 使用作者自有 bucket（官方 Extras 人气门槛未达）；Chocolatey 社区尚未推送；`检查更新` 仅用户点击时访问 npm registry，无后台检查；GitHub Actions 本地已通过 collector 单样本 smoke 与 147 项单测。
 - 采集器只支持 Windows；在 DSH 未运行时无法生成日报（但采集继续），下次启动会补跑前一天。
 - 同一时间只对“当前前台窗口”采样；多窗口并排时只记录正在交互的那个窗口。
 - 浏览器窗口按窗口标题记录，不读取 URL、标签页列表或页面内容。
@@ -196,7 +196,7 @@ npm run sbom           # 生成 CycloneDX 1.5 SBOM → dist/sbom.cdx.json
 pwsh -NoProfile -ExecutionPolicy Bypass -File tests/collector-smoke.ps1   # 真实采集器单样本冒烟（Windows）
 ```
 
-当前测试基线：**146 tests / 146 pass / 0 fail**（`tests/*.test.mjs`）；另有 `tests/collector-smoke.ps1` 与 `.github/workflows/ci.yml`（Windows runner：语法检查、全量测试、PowerShell 解析、collector 单样本冒烟）。发布走 GitHub Actions Trusted Publishing（`publish.yml`，release published / workflow_dispatch），不要在本地直接 `npm publish`。
+当前测试基线：**147 tests / 147 pass / 0 fail**（`tests/*.test.mjs`）；另有 `tests/collector-smoke.ps1` 与 `.github/workflows/ci.yml`（Windows runner：语法检查、全量测试、PowerShell 解析、collector 单样本冒烟）。发布走 GitHub Actions Trusted Publishing（`publish.yml`，release published / workflow_dispatch），不要在本地直接 `npm publish`。
 
 目录结构：
 

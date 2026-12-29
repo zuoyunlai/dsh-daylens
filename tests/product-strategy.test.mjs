@@ -99,7 +99,7 @@ test('product docs: stale boundary claim is gone, privacy/contributing/changelog
   assert.match(readmeEn, /PRIVACY\.md/)
   assert.match(readmeEn, /scoop bucket add zuoyunlai/)
   assert.match(readmeEn, /winget-pkgs\/pull\/509396/)
-  assert.match(readmeEn, /146 tests/)
+  assert.match(readmeEn, /147 tests/)
   assert.match(privacy, /外发收据|外发记录/)
   assert.match(privacy, /aiEnabled/)
   assert.ok(contributing.length > 200)

@@ -6,7 +6,7 @@
 
 DayLens adds a **DayLens** tab to the DSH right sidebar. A background collector records **foreground app names, window titles, durations and idle state** on this Windows PC; local statistics, optional AI daily reports and optional behavioral portraits help you reflect and try one small experiment tomorrow.
 
-> Windows collector only; requires DSH **0.3.0-rc.2 or newer**.
+> Windows collector only; requires DSH **0.3.0-rc.2 through 0.4.x** (declared range `>=0.3.0-rc.2 <0.5.0-0`, checked on 0.4.0-rc.1).
 >
 > **Privacy posture:** data is stored locally; AI interpretation is optional. **On first use you choose a starting mode on the setup card; nothing is sent to AI automatically before you choose.** Choosing "Redacted AI daily report" or "AI stats only" enables the 22:00 daily report with the corresponding content sent to the host LLM (redacted mode still sends *redacted window titles* — this is not a "data never leaves the machine" claim). The AI master switch turns off all model calls. See [PRIVACY.md](./PRIVACY.md) for the full data flow, defaults and controls.
 
@@ -48,10 +48,10 @@ DayLens adds a **DayLens** tab to the DSH right sidebar. A background collector 
 
 ## Install & enable
 
-Recommended: DSH **Plugins → Add plugin** with npm package `dsh-daylens` (latest **0.2.1**), or choose this local directory (link/local). CLI:
+Recommended: DSH **Plugins → Add plugin** with npm package `dsh-daylens` (latest **0.2.2**), or choose this local directory (link/local). CLI:
 
 ```powershell
-dsh plugin add dsh-daylens@0.2.1
+dsh plugin add dsh-daylens@0.2.2
 ```
 
 After installing, a `dsh-daylens` entry is added; reopen a session or refresh the page to see the DayLens tab. For compatibility the data directory remains `~/.dsh/dsh-habit/` and the local API prefix remains `/dsh-habit/api`.
@@ -60,10 +60,10 @@ After installing, a `dsh-daylens` entry is added; reopen a session or refresh th
 
 | Channel | Status / usage |
 | --- | --- |
-| **GitHub Releases** | [v0.2.1](https://github.com/zuoyunlai/dsh-daylens/releases/tag/v0.2.1) ships `dsh-daylens-0.2.1-setup.exe`, portable zip, Chocolatey `.nupkg`, `sbom.cdx.json` and `.sha256` sidecars. The installer extracts to `%LOCALAPPDATA%\Programs\DayLens`; when a `dsh` CLI and profile are found it registers the local folder as a plugin; silent switch `/S`. **The installer is currently unsigned (Authenticode certificate pending)** so Windows may show Unknown publisher/SmartScreen. Source/build script: `installer/`, `installer\build.ps1`. |
-| **Scoop** | Official ScoopInstaller/Extras declined while the project is new (needs 100 stars / 50 forks). Use the author-maintained public bucket: `scoop bucket add zuoyunlai https://github.com/zuoyunlai/scoop-bucket` then `scoop install dsh-daylens` (currently 0.2.1). |
-| **winget** | Manifest submitted in [microsoft/winget-pkgs PR #509396](https://github.com/microsoft/winget-pkgs/pull/509396) and updated to 0.2.1; **awaiting maintainer review/merge**. `winget install zuoyunlai.DayLens` is not yet available until merged. |
-| **Chocolatey** | Package source in `packaging/chocolatey/dsh-daylens` is updated to 0.2.1 and the `.nupkg` is attached to the v0.2.1 Release; not yet pushed to community.chocolatey.org (needs a Chocolatey community API key/new-package process; discussion chocolatey-community/chocolatey-packages #2881). |
+| **GitHub Releases** | [v0.2.2](https://github.com/zuoyunlai/dsh-daylens/releases/tag/v0.2.2) ships `dsh-daylens-0.2.2-setup.exe`, portable zip, Chocolatey `.nupkg`, `sbom.cdx.json` and `.sha256` sidecars. The installer extracts to `%LOCALAPPDATA%\Programs\DayLens`; when a `dsh` CLI and profile are found it registers the local folder as a plugin; silent switch `/S`. **The installer is currently unsigned (Authenticode certificate pending)** so Windows may show Unknown publisher/SmartScreen. Source/build script: `installer/`, `installer\build.ps1`. |
+| **Scoop** | Official ScoopInstaller/Extras declined while the project is new (needs 100 stars / 50 forks). Use the author-maintained public bucket: `scoop bucket add zuoyunlai https://github.com/zuoyunlai/scoop-bucket` then `scoop install dsh-daylens` (currently 0.2.2). |
+| **winget** | Manifest submitted in [microsoft/winget-pkgs PR #509396](https://github.com/microsoft/winget-pkgs/pull/509396) and updated to 0.2.2; **awaiting maintainer review/merge**. `winget install zuoyunlai.DayLens` is not yet available until merged. |
+| **Chocolatey** | Package source in `packaging/chocolatey/dsh-daylens` is updated to 0.2.2 and the `.nupkg` is attached to the v0.2.2 Release; not yet pushed to community.chocolatey.org (needs a Chocolatey community API key/new-package process; discussion chocolatey-community/chocolatey-packages #2881). |
 
 When installed and enabled: the plugin copies `collector/collector.ps1` to the data directory and creates a hidden `launcher.vbs`; writes the per-user autostart entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`; starts one collector instance (single-instance mutex); and reconciles the heartbeat every 30 seconds (restarting on heartbeat loss or script-hash change).
 
@@ -153,7 +153,7 @@ The panel also includes the **Portrait** view (7-day / 28-day, coverage, observa
 - **AI switch & first-run scope**: `aiEnabled=false` rejects all AI paths; fresh install `autoAnalyze=false`, `onboardingDone=false`; existing users' automatic reports pause until they complete the first-run choice (manual AI still works subject to the master switch). Egress log stores metadata only; retries are logged; derived-data clear and thorough clear remove it.
 - **Encrypted backup scope**: AES-256-GCM + scrypt passphrase; includes settings overrides, snapshots, goals, self-reviews, experiments, portrait narratives, report feedback — **no raw samples or titles**. Lost passphrase cannot be recovered; import overwrites same-named files, keep old backups; cross-version schema compatibility is not guaranteed.
 - **English content scope**: UI is bilingual; English UI manual analysis uses the English prompt and English Markdown/content; automatic scheduled analysis defaults to Chinese (host has no UI language context); portrait narratives cache by requested language; report body quality depends on the chosen model.
-- **Distribution scope**: installer is unsigned (Authenticode certificate pending) and may trigger SmartScreen/Unknown publisher; winget is awaiting maintainer review; Scoop uses the author bucket (Extras popularity criteria not met); Chocolatey community push not done; "Check for updates" contacts npm registry only on click; local collector smoke and 146 unit/integration tests pass.
+- **Distribution scope**: installer is unsigned (Authenticode certificate pending) and may trigger SmartScreen/Unknown publisher; winget is awaiting maintainer review; Scoop uses the author bucket (Extras popularity criteria not met); Chocolatey community push not done; "Check for updates" contacts npm registry only on click; local collector smoke and 147 unit/integration tests pass.
 - Reminder settings are validated strictly; reminder mute apps use pre-privacy process names and only suppress notifications.
 
 ## Development & testing
@@ -166,7 +166,7 @@ npm run sbom           # CycloneDX 1.5 SBOM → dist/sbom.cdx.json
 pwsh -NoProfile -ExecutionPolicy Bypass -File tests/collector-smoke.ps1   # real collector one-sample smoke (Windows)
 ```
 
-Current baseline: **146 tests / 146 pass / 0 fail**; `tests/collector-smoke.ps1` and `.github/workflows/ci.yml` (Windows runner: syntax, full tests, PowerShell parse, one-sample collector smoke). Releases use GitHub Actions Trusted Publishing (`publish.yml`, on release published / workflow_dispatch); do not run `npm publish` locally.
+Current baseline: **147 tests / 147 pass / 0 fail**; `tests/collector-smoke.ps1` and `.github/workflows/ci.yml` (Windows runner: syntax, full tests, PowerShell parse, one-sample collector smoke). Releases use GitHub Actions Trusted Publishing (`publish.yml`, on release published / workflow_dispatch); do not run `npm publish` locally.
 
 ```
 index.js                 Host plugin: routes, scheduler, LLM calls, collector sync
